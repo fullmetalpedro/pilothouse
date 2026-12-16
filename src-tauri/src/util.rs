@@ -1,0 +1,264 @@
+//! Utilidades: caminhos, leitura de arquivos, front-matter, git, tempo.
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub fn home() -> PathBuf {
+    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+}
+pub fn appdata() -> PathBuf {
+    std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home().join("AppData").join("Roaming"))
+}
+pub fn local_appdata() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| home().join("AppData").join("Local"))
+}
+pub fn claude_dir() -> PathBuf {
+    std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| home().join(".claude"))
+}
+pub fn claude_json() -> PathBuf {
+    home().join(".claude.json")
+}
+pub fn codex_dir() -> PathBuf {
+    std::env::var_os("CODEX_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".codex"))
+}
+pub fn gemini_dir() -> PathBuf {
+    home().join(".gemini")
+}
+pub fn wispr_db() -> PathBuf {
+    appdata().join("Wispr Flow").join("flow.sqlite")
+}
+pub fn claude_desktop() -> PathBuf {
+    appdata().join("Claude")
+}
+
+pub fn read_json(p: &Path) -> Option<Value> {
+    let s = fs::read_to_string(p).ok()?;
+    serde_json::from_str(s.trim_start_matches('\u{feff}')).ok()
+}
+
+pub fn read_text(p: &Path, max: usize) -> Option<String> {
+    let meta = fs::metadata(p).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    if meta.len() as usize > max {
+        use std::io::Read;
+        let mut f = fs::File::open(p).ok()?;
+        let mut buf = vec![0u8; max];
+        let n = f.read(&mut buf).ok()?;
+        buf.truncate(n);
+        return Some(String::from_utf8_lossy(&buf).into_owned());
+    }
+    fs::read(p).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
+}
+
+pub struct Entry {
+    pub name: String,
+    pub path: PathBuf,
+    pub is_dir: bool,
+}
+
+pub fn ls(dir: &Path) -> Vec<Entry> {
+    let Ok(rd) = fs::read_dir(dir) else { return vec![] };
+    rd.flatten()
+        .map(|e| {
+            let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            Entry { name: e.file_name().to_string_lossy().into_owned(), path: e.path(), is_dir }
+        })
+        .collect()
+}
+
+pub fn mtime_ms(p: &Path) -> Option<u64> {
+    let m = fs::metadata(p).ok()?.modified().ok()?;
+    Some(m.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
+}
+
+pub fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+pub fn iso(ms: u64) -> String {
+    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms as i64)
+        .map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+        .unwrap_or_default()
+}
+
+pub fn now_iso() -> String {
+    iso(now_ms())
+}
+
+pub fn parse_iso_ms(s: &str) -> Option<u64> {
+    chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.timestamp_millis() as u64)
+}
+
+pub fn path_str(p: &Path) -> String {
+    p.to_string_lossy().into_owned()
+}
+
+pub fn file_name(p: &str) -> String {
+    Path::new(p).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| p.to_string())
+}
+
+pub fn is_scratch(p: &str) -> bool {
+    let l = p.to_lowercase();
+    l.contains("scratch-workspaces") || l.contains("\\temp\\") || l.contains("/temp/")
+}
+
+/// Front-matter YAML mínimo: chave: valor de uma linha, com suporte a blocos `>`/`|`.
+pub fn front_matter(md: &str) -> (std::collections::HashMap<String, String>, String) {
+    let mut meta = std::collections::HashMap::new();
+    let s = md.trim_start_matches('\u{feff}');
+    if !s.starts_with("---") {
+        return (meta, s.to_string());
+    }
+    let rest = &s[3..];
+    let Some(end) = rest.find("\n---") else { return (meta, s.to_string()) };
+    let head = &rest[..end];
+    let mut body = &rest[end + 4..];
+    if let Some(i) = body.find('\n') {
+        if body[..i].trim().is_empty() {
+            body = &body[i + 1..];
+        }
+    }
+    let mut last = String::new();
+    for line in head.lines() {
+        let indented = line.starts_with(' ') || line.starts_with('\t');
+        if !indented {
+            if let Some((k, v)) = line.split_once(':') {
+                let k = k.trim();
+                if !k.is_empty() && k.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') {
+                    let v = v.trim();
+                    let v = if matches!(v, ">" | "|" | ">-" | "|-" | ">+" | "|+") { "" } else { v };
+                    meta.insert(k.to_string(), v.trim_matches(|c| c == '"' || c == '\'').to_string());
+                    last = k.to_string();
+                    continue;
+                }
+            }
+        } else if !last.is_empty() {
+            let t = line.trim();
+            // sub-chaves (metadata:\n  type: x) também viram chaves planas
+            if let Some((k, v)) = t.split_once(':') {
+                if !k.contains(' ') && meta.get(&last).map(|s| s.is_empty()).unwrap_or(false) && !v.trim().is_empty() && last != "description" {
+                    meta.insert(k.trim().to_string(), v.trim().trim_matches(|c| c == '"' || c == '\'').to_string());
+                    continue;
+                }
+            }
+            let cur = meta.entry(last.clone()).or_default();
+            if !cur.is_empty() {
+                cur.push(' ');
+            }
+            cur.push_str(t);
+        }
+    }
+    (meta, body.to_string())
+}
+
+pub fn find_git_root(start: &str) -> Option<PathBuf> {
+    if start.is_empty() {
+        return None;
+    }
+    let mut cur = PathBuf::from(start);
+    for _ in 0..40 {
+        if cur.join(".git").exists() {
+            return Some(cur);
+        }
+        if !cur.pop() {
+            return None;
+        }
+    }
+    None
+}
+
+pub fn git_branch(root: &Path) -> Option<String> {
+    let mut git = root.join(".git");
+    if git.is_file() {
+        let s = fs::read_to_string(&git).ok()?;
+        let p = s.trim().strip_prefix("gitdir:")?.trim().to_string();
+        git = PathBuf::from(p);
+    }
+    let head = fs::read_to_string(git.join("HEAD")).ok()?;
+    let head = head.trim();
+    Some(match head.strip_prefix("ref: refs/heads/") {
+        Some(b) => b.to_string(),
+        None => head.chars().take(8).collect(),
+    })
+}
+
+pub fn git_remote(root: &Path) -> Option<String> {
+    let cfg = fs::read_to_string(root.join(".git").join("config")).ok()?;
+    let i = cfg.find("[remote \"origin\"]")?;
+    for line in cfg[i..].lines().skip(1) {
+        let t = line.trim();
+        if t.starts_with('[') {
+            break;
+        }
+        if let Some(u) = t.strip_prefix("url") {
+            return Some(u.trim_start_matches([' ', '=']).trim().to_string());
+        }
+    }
+    None
+}
+
+pub fn clip(s: &str, n: usize) -> String {
+    let t: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if t.chars().count() > n {
+        let mut out: String = t.chars().take(n.saturating_sub(1)).collect();
+        out.push('…');
+        out
+    } else {
+        t
+    }
+}
+
+pub fn slugify(s: &str) -> String {
+    let mut out = String::new();
+    let mut dash = false;
+    for c in s.to_lowercase().chars() {
+        let c = match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            c => c,
+        };
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+            dash = false;
+        } else if !dash && !out.is_empty() {
+            out.push('-');
+            dash = true;
+        }
+    }
+    let out = out.trim_end_matches('-').chars().take(60).collect::<String>();
+    if out.is_empty() { "item".into() } else { out }
+}
+
+pub fn new_id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
+pub fn random_hex(bytes: usize) -> String {
+    let mut b = vec![0u8; bytes];
+    getrandom::fill(&mut b).ok();
+    b.iter().map(|x| format!("{:02x}", x)).collect()
+}
+
+pub fn sha256_hex(s: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let d = Sha256::digest(s.as_bytes());
+    d.iter().map(|x| format!("{:02x}", x)).collect()
+}
+
+/// Cria um Command sem abrir janela de console.
+pub fn command(exe: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    let mut c = std::process::Command::new(exe);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    c
+}

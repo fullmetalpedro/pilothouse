@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pilothouse">
+<meta name="theme-color" content="#f6f6f3">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Pilothouse</title>
+<style>
+:root{--bg:#f3f3ef;--panel:#fff;--line:#e7e7e1;--ink:#101012;--ink2:#4b4b52;--ink3:#85858c;--accent:#3b4cff;--grad:linear-gradient(120deg,#00c2ff,#3b4cff 55%,#8a3bff);--live:#00b86b;--idle:#e3a008;--ask:#ff7a00;--done:#b3b3b8;--mono:ui-monospace,'SF Mono',Menlo,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,'Inter Tight',system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px;background-attachment:fixed}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:14px 16px;background:rgba(243,243,239,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.logo{width:26px;height:26px;border-radius:8px;background:var(--grad);box-shadow:0 4px 14px -4px #3b4cff99}
+h1{font-size:17px;margin:0;font-weight:600;letter-spacing:-.01em;flex:1}
+.conn{font:11px var(--mono);color:var(--ink3);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--done);flex-shrink:0}
+.dot.live{background:var(--live);box-shadow:0 0 0 3px #00b86b22}.dot.idle{background:var(--idle)}.dot.ask{background:var(--ask);animation:p 1.2s infinite}
+@keyframes p{50%{box-shadow:0 0 0 6px #ff7a0022}}
+main{padding:14px 14px 0;max-width:640px;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 10px 8px}
+.stat b{display:block;font:600 24px/1 var(--mono);letter-spacing:-.03em}
+.stat span{font-size:11px;color:var(--ink3)}
+.stat.hot b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat.ask b{color:var(--ask)}
+.eyebrow{font:10.5px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin:16px 4px 8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px;box-shadow:0 1px 3px #10101208}
+.card.ask{border-color:#ff7a0066;box-shadow:0 0 0 3px #ff7a0012}
+.row{display:flex;align-items:center;gap:8px}
+.title{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{font:11px var(--mono);color:var(--ink3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act{font-size:13px;color:var(--ink2);margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.chip{font:10.5px var(--mono);padding:2px 7px;border-radius:99px;background:#f3f3ef;border:1px solid var(--line);color:var(--ink2)}
+.chip.task{background:#eef0ff;border-color:#3b4cff33;color:var(--accent)}
+.chip.skill{color:#7c3aed}.chip.ask{background:#fff3e8;color:var(--ask);border-color:#ff7a0040}.chip.fin{background:#e9f9f1;color:var(--live);border-color:#00b86b40}
+.badge{font:600 10px var(--mono);padding:2px 6px;border-radius:6px;background:#101012;color:#fff}
+.badge.codex{background:#0f766e}.badge.gemini{background:#2563eb}
+.empty{text-align:center;color:var(--ink3);padding:40px 12px;font-size:14px}
+button,.btn{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px 14px;font:inherit;font-weight:500}
+.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+input,textarea,select{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+.pair{max-width:380px;margin:12vh auto 0;padding:0 18px;text-align:center}
+.pair h2{font-size:24px;letter-spacing:-.02em;margin:16px 0 6px}
+.pair p{color:var(--ink2);margin:0 0 18px}
+.code{font:600 22px var(--mono);letter-spacing:.12em;text-align:center;text-transform:uppercase}
+.err{color:#e5484d;font-size:13px;min-height:18px;margin-top:8px}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(16,16,18,.25);display:none}
+.sheet.on{display:block}
+.sheet .in{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 18px);box-shadow:0 -20px 60px -20px #10101255}
+.grab{width:40px;height:5px;border-radius:9px;background:#d9d9d1;margin:0 auto 10px}
+.ev{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.ev .t{font:10.5px var(--mono);color:var(--ink3);width:40px;flex-shrink:0;padding-top:2px}
+.ev .k{font:10.5px var(--mono);width:58px;flex-shrink:0;padding-top:2px;color:var(--ink3)}
+.ev .k.skill{color:#7c3aed}.ev .k.mcp{color:#059669}.ev .k.rule{color:#0284c7}.ev .k.prompt{color:var(--ink);font-weight:600}.ev .k.subagent{color:#c026d3}.ev .k.error{color:#e5484d}.ev .k.hook{color:#e11d48}
+.ev .d{flex:1;min-width:0;word-break:break-word}
+.fab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);width:56px;height:56px;border-radius:18px;background:var(--grad);color:#fff;border:0;font-size:28px;line-height:1;box-shadow:0 12px 30px -10px #3b4cffaa;z-index:6}
+.field{margin-bottom:10px}.field label{display:block;font:11px var(--mono);color:var(--ink3);margin:0 0 5px 2px;text-transform:uppercase;letter-spacing:.06em}
+.filters{display:flex;gap:6px;overflow-x:auto;padding:2px 0 2px;margin-bottom:4px;scrollbar-width:none}
+.filters .chip{padding:5px 11px;font-size:12px;white-space:nowrap}.filters .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s)
+  const app = $('#app')
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+  const ago = (iso) => {
+    if (!iso) return ''
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
+    if (s < 60) return 'agora'
+    if (s < 3600) return Math.floor(s / 60) + ' min'
+    if (s < 86400) return Math.floor(s / 3600) + ' h'
+    return Math.floor(s / 86400) + ' d'
+  }
+  const hhmm = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const AG = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini', pilothouse: 'Pilothouse' }
+  let token = localStorage.getItem('ph_token') || ''
+  let state = null
+  let filter = 'ativos'
+  let es = null
+
+  const api = async (path, opts = {}) => {
+    const r = await fetch(path, { ...opts, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.headers || {}) } })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status })
+    return j
+  }
+
+  // ---------- pareamento ----------
+  function pairScreen(prefill, msg) {
+    app.innerHTML = `
+      <div class="pair">
+        <div class="logo" style="width:54px;height:54px;border-radius:16px;margin:0 auto"></div>
+        <h2>Parear com o Pilothouse</h2>
+        <p>No app do PC, vá em <b>Conexões → Celular</b> e gere um código.</p>
+        <input id="code" class="code" maxlength="11" placeholder="XXXXX-XXXXX" autocomplete="one-time-code" value="${esc(prefill || '')}">
+        <div style="height:10px"></div>
+        <input id="name" placeholder="nome deste aparelho (opcional)">
+        <div style="height:12px"></div>
+        <button class="primary" id="go" style="width:100%">Parear</button>
+        <div class="err" id="err">${esc(msg || '')}</div>
+      </div>`
+    const go = async () => {
+      $('#err').textContent = ''
+      try {
+        const r = await api('/api/pair', { method: 'POST', body: JSON.stringify({ code: $('#code').value, name: $('#name').value }) })
+        token = r.token
+        localStorage.setItem('ph_token', token)
+        history.replaceState(null, '', '/')
+        boot()
+      } catch (e) {
+        $('#err').textContent = e.message
+      }
+    }
+    $('#go').onclick = go
+    $('#code').onkeydown = (e) => e.key === 'Enter' && go()
+    if (prefill && prefill.replace(/[^A-Za-z0-9]/g, '').length === 10) go()
+  }
+
+  // ---------- painel ----------
+  function shell() {
+    app.innerHTML = `
+      <header><div class="logo"></div><h1>Pilothouse</h1><div class="conn" id="conn"><span class="dot"></span>conectando</div></header>
+      <main>
+        <div class="stats" id="stats"></div>
+        <div class="filters" id="filters"></div>
+        <div id="list"></div>
+      </main>
+      <button class="fab" id="fab" title="Novo agente">+</button>
+      <div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>`
+    $('#fab').onclick = launchSheet
+    $('#sheet').onclick = (e) => e.target.id === 'sheet' && closeSheet()
+  }
+
+  function render() {
+    if (!state) return
+    const c = state.counts
+    $('#stats').innerHTML = `
+      <div class="stat hot"><b>${c.live}</b><span>rodando</span></div>
+      <div class="stat ask"><b>${c.asking}</b><span>pedem você</span></div>
+      <div class="stat"><b>${c.idle}</b><span>em pausa</span></div>
+      <div class="stat"><b>${c.repos}</b><span>repos 24h</span></div>`
+    const F = ['ativos', 'atenção', 'todos']
+    $('#filters').innerHTML = F.map((f) => `<span class="chip ${f === filter ? 'on' : ''}" data-f="${f}">${f}</span>`).join('')
+    $('#filters').querySelectorAll('[data-f]').forEach((el) => (el.onclick = () => { filter = el.dataset.f; render() }))
+    let list = state.agents
+    if (filter === 'ativos') list = list.filter((a) => a.status !== 'done' || a.attention)
+    if (filter === 'atenção') list = list.filter((a) => a.attention)
+    list = [...list].sort((a, b) => (b.attention === 'asking') - (a.attention === 'asking') || (b.status === 'live') - (a.status === 'live') || (b.lastActivity > a.lastActivity ? 1 : -1))
+    // agrupa por repo
+    const groups = new Map()
+    for (const a of list) {
+      const k = a.repo || 'sem repo'
+      if (!groups.has(k)) groups.set(k, [])
+      groups.get(k).push(a)
+    }
+    $('#list').innerHTML = list.length
+      ? [...groups.entries()].map(([repo, as]) => `<div class="eyebrow">${esc(repo)} · ${as.length}</div>` + as.map(card).join('')).join('')
+      : `<div class="empty">${filter === 'atenção' ? 'Nenhum agente esperando por você.' : 'Nenhum agente ativo agora.'}<br><span style="font-size:12px">atualizado ${ago(state.updatedAt)}</span></div>`
+    $('#list').querySelectorAll('[data-id]').forEach((el) => (el.onclick = () => openSession(el.dataset.id)))
+    document.title = (c.asking ? `(${c.asking}) ` : '') + 'Pilothouse'
+  }
+
+  function card(a) {
+    const dot = a.attention === 'asking' ? 'ask' : a.status
+    const att = a.attention === 'asking' ? '<span class="chip ask">aguardando você</span>' : a.attention === 'finished' ? '<span class="chip fin">terminou</span>' : ''
+    return `<div class="card ${a.attention === 'asking' ? 'ask' : ''}" data-id="${esc(a.id)}">
+      <div class="row"><span class="dot ${dot}"></span><span class="title">${esc(a.title)}</span><span class="badge ${a.agent}">${AG[a.agent] || a.agent}</span></div>
+      <div class="meta">${esc(a.branch || '')}${a.model ? ' · ' + esc(a.model) : ''} · ${ago(a.lastActivity)}</div>
+      ${a.lastAction ? `<div class="act">${esc(a.lastAction)}</div>` : ''}
+      <div class="chips">${att}${a.task ? `<span class="chip task">${esc(a.task)}</span>` : ''}${(a.skills || []).map((s) => `<span class="chip skill">${esc(s)}</span>`).join('')}</div>
+    </div>`
+  }
+
+  function openSheet(html) {
+    $('#sheetIn').innerHTML = '<div class="grab"></div>' + html
+    $('#sheet').classList.add('on')
+  }
+  function closeSheet() {
+    $('#sheet').classList.remove('on')
+  }
+
+  async function openSession(id) {
+    openSheet('<div class="empty">carregando…</div>')
+    try {
+      const s = await api('/api/session?id=' + encodeURIComponent(id))
+      const evs = (s.events || []).slice().reverse()
+      const tools = Object.entries(s.tools || {}).sort((a, b) => b[1] - a[1]).slice(0, 6)
+      openSheet(`
+        <div class="row"><span class="dot ${s.attention === 'asking' ? 'ask' : s.status}"></span><b style="flex:1;font-size:17px">${esc(s.title)}</b><span class="badge ${s.agent}">${AG[s.agent] || s.agent}</span></div>
+        <div class="meta">${esc(s.repo || '')} · ${esc(s.branch || '')} · ${s.turns} turnos · ${s.toolCalls} ferramentas</div>
+        ${s.lastPrompt ? `<div class="card" style="margin-top:12px"><div class="eyebrow" style="margin:0 0 4px">último pedido</div>${esc(s.lastPrompt)}</div>` : ''}
+        <div class="chips">${s.task ? `<span class="chip task">${esc(s.task)}</span>` : ''}${tools.map(([k, v]) => `<span class="chip">${esc(k)} ${v}</span>`).join('')}${(s.skills || []).map((k) => `<span class="chip skill">${esc(k)}</span>`).join('')}</div>
+        ${(s.rules || []).length ? `<div class="eyebrow">regras carregadas</div>${s.rules.map((r) => `<div class="meta">${esc(r.split(/[\\/]/).slice(-3).join('/'))}</div>`).join('')}` : ''}
+        <div class="eyebrow">linha do tempo</div>
+        ${evs.map((e) => `<div class="ev"><span class="t">${hhmm(e.ts)}</span><span class="k ${e.kind}">${esc(e.kind)}</span><span class="d"><b>${esc(e.name)}</b>${e.detail ? ' <span style="color:var(--ink2)">' + esc(e.detail.slice(0, 220)) + '</span>' : ''}</span></div>`).join('') || '<div class="empty">sem eventos</div>'}
+        <div style="height:10px"></div>
+        <button style="width:100%" id="close">Fechar</button>`)
+      $('#close').onclick = closeSheet
+    } catch (e) {
+      openSheet(`<div class="empty">${esc(e.message)}</div>`)
+    }
+  }
+
+  async function launchSheet() {
+    openSheet('<div class="empty">carregando repos…</div>')
+    try {
+      const repos = await api('/api/repos')
+      openSheet(`
+        <b style="font-size:17px">Novo agente</b>
+        <p class="meta" style="white-space:normal">Roda o Claude Code em modo headless no repositório, com o modo de permissão do app.</p>
+        <div class="field"><label>repositório</label><select id="repo">${repos.map((r) => `<option value="${esc(r.path)}">${esc(r.name)}${r.live ? ' · ' + r.live + ' ao vivo' : ''}</option>`).join('')}</select></div>
+        <div class="field"><label>pedido</label><textarea id="prompt" placeholder="o que o agente deve fazer?"></textarea></div>
+        <button class="primary" style="width:100%" id="run">Iniciar</button>
+        <div class="err" id="lerr"></div>`)
+      $('#run').onclick = async () => {
+        try {
+          await api('/api/agent', { method: 'POST', body: JSON.stringify({ repo: $('#repo').value, prompt: $('#prompt').value }) })
+          closeSheet()
+        } catch (e) {
+          $('#lerr').textContent = e.message
+        }
+      }
+    } catch (e) {
+      openSheet(`<div class="empty">${esc(e.message)}</div>`)
+    }
+  }
+
+  function setConn(ok, label) {
+    const el = $('#conn')
+    if (el) el.innerHTML = `<span class="dot ${ok ? 'live' : ''}"></span>${label}`
+  }
+
+  function connect() {
+    if (es) es.close()
+    es = new EventSource('/api/stream' + (token ? '?token=' + encodeURIComponent(token) : ''))
+    es.onopen = () => setConn(true, 'ao vivo')
+    es.onmessage = (m) => {
+      try {
+        state = JSON.parse(m.data)
+        render()
+        setConn(true, 'ao vivo')
+      } catch {}
+    }
+    es.onerror = async () => {
+      setConn(false, 'reconectando')
+      try {
+        await api('/api/status')
+      } catch (e) {
+        if (e.status === 401) {
+          es.close()
+          localStorage.removeItem('ph_token')
+          token = ''
+          pairScreen('', 'Este aparelho não está mais pareado.')
+        }
+      }
+    }
+  }
+
+  async function boot() {
+    const code = decodeURIComponent(location.hash.slice(1))
+    if (code) return pairScreen(code)
+    try {
+      state = await api('/api/status')
+    } catch (e) {
+      return pairScreen('', e.status === 401 ? '' : e.message)
+    }
+    shell()
+    render()
+    connect()
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state) connect()
+  })
+  boot()
+})()
+</script>
+</body>
+</html>

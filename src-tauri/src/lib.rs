@@ -1,0 +1,366 @@
+//! Pilothouse — backend Tauri. Um único comando `call(cmd, args)` despacha para os módulos,
+//! sempre fora da thread principal (spawn_blocking), para a UI nunca travar.
+mod accounts;
+mod ado;
+mod agent;
+mod catalog;
+mod llm;
+mod memory;
+mod remote;
+mod routines;
+mod sessions;
+mod store;
+mod studio;
+mod taskdetect;
+mod transcripts;
+mod types;
+mod util;
+
+use serde_json::{json, Value};
+use std::sync::OnceLock;
+use tauri::{AppHandle, Emitter, Manager};
+use types::*;
+
+static APP: OnceLock<AppHandle> = OnceLock::new();
+
+fn emit<S: serde::Serialize + Clone>(ev: &str, payload: S) {
+    if let Some(a) = APP.get() {
+        let _ = a.emit(ev, payload);
+    }
+}
+
+fn arg<T: serde::de::DeserializeOwned>(a: &Value, k: &str) -> Result<T, String> {
+    serde_json::from_value(a[k].clone()).map_err(|e| format!("argumento '{k}': {e}"))
+}
+fn s(a: &Value, k: &str) -> String {
+    a[k].as_str().unwrap_or("").to_string()
+}
+fn ok<T: serde::Serialize>(v: T) -> Result<Value, String> {
+    serde_json::to_value(v).map_err(|e| e.to_string())
+}
+
+fn in_home(p: &str) -> bool {
+    p.to_lowercase().starts_with(&util::path_str(&util::home()).to_lowercase())
+}
+
+fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
+    match cmd {
+        "snapshot:get" => ok(sessions::snapshot()),
+        "snapshot:refresh" => ok(sessions::force_refresh()),
+        "repos:rescan" => {
+            sessions::rescan_roots();
+            ok(sessions::force_refresh())
+        }
+        "catalog:get" => ok(catalog::build()),
+
+        "memory:list" => ok(memory::list()),
+        "memory:save" => ok(memory::save(arg(&a, "item")?)?),
+        "memory:delete" => ok(memory::delete(&s(&a, "id"), a["path"].as_str().map(String::from))?),
+        "memory:exportToClaude" => ok(memory::export_to_claude(&s(&a, "id"), &s(&a, "dir"))?),
+        "memory:projects" => ok(memory::project_dirs()),
+
+        "accounts:get" => ok(accounts::detect()),
+        "keys:status" => ok(store::key_status()),
+        "keys:set" => {
+            store::set_secret(&s(&a, "id"), a["value"].as_str().map(String::from));
+            ok(store::key_status())
+        }
+
+        "settings:get" => ok(store::settings()),
+        "settings:set" => {
+            let before = store::settings();
+            let after = store::patch_settings(a["patch"].clone());
+            if before.remote_port != after.remote_port || before.remote_bind != after.remote_bind || before.remote_enabled != after.remote_enabled {
+                remote::start();
+            }
+            if a["patch"].get("scanRoots").is_some() {
+                sessions::rescan_roots();
+            }
+            ok(after)
+        }
+
+        "tasks:list" => ok(store::tasks()),
+        "tasks:save" => {
+            let t: InternalTask = arg(&a, "task")?;
+            let mut list = store::tasks();
+            let now = util::now_iso();
+            let out = if let Some(cur) = list.iter_mut().find(|x| !t.id.is_empty() && x.id == t.id) {
+                *cur = InternalTask { updated_at: now, created_at: cur.created_at.clone(), ..t };
+                cur.clone()
+            } else {
+                let n = InternalTask { id: util::new_id(), title: if t.title.is_empty() { "Nova tarefa".into() } else { t.title }, status: if t.status.is_empty() { "todo".into() } else { t.status }, created_at: now.clone(), updated_at: now, ..t };
+                list.insert(0, n.clone());
+                n
+            };
+            store::set_tasks(list);
+            ok(out)
+        }
+        "tasks:delete" => {
+            let id = s(&a, "id");
+            store::set_tasks(store::tasks().into_iter().filter(|t| t.id != id).collect());
+            ok(true)
+        }
+
+        "ado:detect" => {
+            let st = store::settings();
+            if !st.ado.org.is_empty() {
+                return ok(st.ado);
+            }
+            match accounts::detect_ado_org() {
+                Some(org) => {
+                    let mut ado = st.ado.clone();
+                    ado.org = org;
+                    ado.detected_from = Some("MCP azure-devops do Claude Code".into());
+                    ok(store::patch_settings(json!({ "ado": ado })).ado)
+                }
+                None => ok(st.ado),
+            }
+        }
+        "ado:test" => ado::profile(),
+        "ado:projects" => ok(ado::projects()?),
+        "ado:items" => ok(ado::my_items(a["scope"].as_str().unwrap_or("mine"))?),
+        "ado:update" => ok(ado::update(a["id"].as_u64().unwrap_or(0), a["patch"].clone())?),
+        "ado:create" => ok(ado::create(a["input"].clone())?),
+        "ado:comment" => ado::comment(a["id"].as_u64().unwrap_or(0), &s(&a, "text")),
+
+        "transcripts:list" => ok(store::transcripts().into_iter().take(1500).collect::<Vec<_>>()),
+        "transcripts:importWispr" => ok(json!({ "imported": transcripts::import_wispr()? })),
+        "transcripts:importFolder" => ok(json!({ "imported": transcripts::import_folder()? })),
+        "transcripts:toMemory" => ok(transcripts::to_memory(&s(&a, "id"))?),
+
+        "llm:chat" => {
+            let id = s(&a, "streamId");
+            let provider = s(&a, "provider");
+            let messages: Vec<ChatMessage> = arg(&a, "messages")?;
+            let system = s(&a, "system");
+            std::thread::spawn(move || {
+                let r = llm::chat(&id, &provider, &messages, &system, &|d| emit("stream", StreamChunk { stream_id: id.clone(), delta: Some(d.to_string()), ..Default::default() }));
+                emit("stream", StreamChunk { stream_id: id.clone(), done: Some(true), error: r.err(), ..Default::default() });
+            });
+            ok(true)
+        }
+        "llm:abort" => {
+            llm::abort(&s(&a, "streamId"));
+            ok(true)
+        }
+        "voice:transcribe" => {
+            use base64::Engine;
+            let audio = base64::engine::general_purpose::STANDARD.decode(s(&a, "audio")).map_err(|e| e.to_string())?;
+            let text = llm::transcribe(&audio, &s(&a, "mime"), a["lang"].as_str())?;
+            if !text.is_empty() {
+                transcripts::add_composer(&text);
+            }
+            ok(text)
+        }
+        "agent:available" => ok(agent::find_claude().is_some()),
+        "agent:run" => {
+            agent::run(s(&a, "streamId"), s(&a, "prompt"), s(&a, "cwd"), |c| emit("stream", c));
+            ok(true)
+        }
+        "agent:stop" => {
+            agent::stop(&s(&a, "streamId"));
+            ok(true)
+        }
+        "agent:terminal" => ok(agent::open_terminal(&s(&a, "cwd"), a["withClaude"].as_bool().unwrap_or(false))?),
+
+        "studio:saveSkill" => ok(studio::save_skill(&s(&a, "name"), &s(&a, "description"), &s(&a, "body"), &s(&a, "scope"), a["path"].as_str().map(String::from))?),
+        "studio:readSkill" => studio::read_skill(&s(&a, "path")),
+        "studio:deleteSkill" => ok(studio::delete_skill(&s(&a, "path"))?),
+        "studio:rules" => ok(store::rules()),
+        "studio:saveRule" => {
+            let r = studio::upsert_rule(arg(&a, "rule")?);
+            studio::sync_rules()?;
+            ok(r)
+        }
+        "studio:deleteRule" => studio::delete_rule(&s(&a, "id")),
+        "studio:syncRules" => studio::sync_rules(),
+        "studio:createRuleFile" => ok(studio::create_rule_file(&s(&a, "target"), &s(&a, "name"), &s(&a, "body"))?),
+        "studio:ensureClaudeMd" => ok(studio::ensure_claude_md(&s(&a, "target"))?),
+        "routines:list" => ok(store::routines()),
+        "routines:save" => ok(routines::upsert(arg(&a, "routine")?)),
+        "routines:delete" => {
+            routines::delete(&s(&a, "id"));
+            ok(true)
+        }
+        "routines:run" => ok(routines::run_now(&s(&a, "id"))),
+
+        "remote:status" => ok(remote::status()),
+        "remote:pair" => ok(remote::start_pairing()),
+        "remote:revoke" => ok(remote::revoke(&s(&a, "id"))),
+        "remote:widgetToken" => ok(remote::create_widget_token()),
+        "remote:hooks" => ok(remote::set_hooks(a["install"].as_bool().unwrap_or(true))?),
+        "remote:tailscale" => ok(remote::tailscale_serve(a["on"].as_bool().unwrap_or(true))?),
+
+        "file:read" => {
+            let p = s(&a, "path");
+            let lower = p.to_lowercase();
+            if !(lower.ends_with(".md") || lower.ends_with(".json") || lower.ends_with(".toml") || lower.ends_with(".txt")) {
+                return Err("tipo não suportado".into());
+            }
+            util::read_text(std::path::Path::new(&p), 2_000_000).map(Value::String).ok_or("não foi possível ler".into())
+        }
+        "file:write" => {
+            let p = s(&a, "path");
+            if !p.to_lowercase().ends_with(".md") {
+                return Err("só arquivos .md podem ser editados".into());
+            }
+            std::fs::write(&p, s(&a, "content")).map_err(|e| e.to_string())?;
+            ok(true)
+        }
+        "shell:openPath" => {
+            let p = s(&a, "path");
+            if !in_home(&p) && !std::path::Path::new(&p).exists() {
+                return Err("caminho inválido".into());
+            }
+            tauri_plugin_opener::open_path(&p, None::<&str>).map_err(|e| e.to_string())?;
+            ok(true)
+        }
+        "shell:showItem" => {
+            tauri_plugin_opener::reveal_item_in_dir(s(&a, "path")).map_err(|e| e.to_string())?;
+            ok(true)
+        }
+        "shell:openExternal" => {
+            let u = s(&a, "url");
+            if !(u.starts_with("https://") || u.starts_with("http://")) {
+                return Err("url inválida".into());
+            }
+            tauri_plugin_opener::open_url(&u, None::<&str>).map_err(|e| e.to_string())?;
+            ok(true)
+        }
+        "dialog:pickFolder" => {
+            use tauri_plugin_dialog::DialogExt;
+            let app = APP.get().ok_or("app indisponível")?;
+            let r = app.dialog().file().blocking_pick_folder();
+            ok(r.map(|p| p.to_string()))
+        }
+        "app:info" => ok(json!({ "version": env!("CARGO_PKG_VERSION"), "dataDir": util::path_str(&store::dir()) })),
+        other => Err(format!("comando desconhecido: {other}")),
+    }
+}
+
+#[tauri::command]
+async fn call(cmd: String, args: Option<Value>) -> Result<Value, String> {
+    let a = args.unwrap_or(Value::Null);
+    tauri::async_runtime::spawn_blocking(move || dispatch(&cmd, a)).await.map_err(|e| e.to_string())?
+}
+
+fn focus_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+pub fn run() {
+    use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+    let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| focus_main(app)))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(move |app, sc, ev| {
+                    if sc == &hotkey && ev.state() == ShortcutState::Pressed {
+                        focus_main(app);
+                        let _ = app.emit("composer:focus", ());
+                    }
+                })
+                .build(),
+        )
+        .invoke_handler(tauri::generate_handler![call])
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            let _ = APP.set(handle.clone());
+            store::init(app.path().app_data_dir().unwrap_or_else(|_| util::appdata().join("dev.pilothouse.app")));
+            let _ = app.global_shortcut().register(hotkey);
+
+            // restaura tamanho/posição
+            if let Some(w) = app.get_webview_window("main") {
+                if let Some(b) = store::meta("bounds").as_object() {
+                    let g = |k: &str| b.get(k).and_then(|v| v.as_f64());
+                    if let (Some(wd), Some(h)) = (g("width"), g("height")) {
+                        let _ = w.set_size(tauri::PhysicalSize::new(wd as u32, h as u32));
+                    }
+                    if let (Some(x), Some(y)) = (g("x"), g("y")) {
+                        let _ = w.set_position(tauri::PhysicalPosition::new(x as i32, y as i32));
+                    }
+                }
+                if store::meta("maximized").as_bool() == Some(true) {
+                    let _ = w.maximize();
+                }
+                let w2 = w.clone();
+                w.on_window_event(move |e| {
+                    if let tauri::WindowEvent::CloseRequested { .. } = e {
+                        let max = w2.is_maximized().unwrap_or(false);
+                        store::set_meta("maximized", Value::Bool(max));
+                        if !max {
+                            if let (Ok(p), Ok(sz)) = (w2.outer_position(), w2.inner_size()) {
+                                store::set_meta("bounds", json!({ "x": p.x, "y": p.y, "width": sz.width, "height": sz.height }));
+                            }
+                        }
+                    }
+                });
+            }
+
+            sessions::start(|snap| {
+                emit("snapshot", snap.clone());
+                remote::broadcast();
+            });
+            transcripts::start(|| emit("transcripts:changed", ()));
+            let h2 = handle.clone();
+            routines::start(
+                || emit("routines:changed", ()),
+                move |title, body| {
+                    use tauri_plugin_notification::NotificationExt;
+                    let _ = h2.notification().builder().title(title).body(body).show();
+                },
+            );
+            remote::set_on_change(|| emit("remote:changed", ()));
+            remote::start();
+            remote::start_pinger();
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("erro ao iniciar o Pilothouse");
+}
+
+#[cfg(test)]
+mod smoke {
+    /// Roda contra os dados reais da máquina: `cargo test --lib smoke -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn real_data() {
+        super::store::init(std::env::temp_dir().join("ph-smoke"));
+        let t = std::time::Instant::now();
+        super::sessions::refresh();
+        let snap = super::sessions::snapshot();
+        println!("sessions={} repos={} em {:?}", snap.sessions.len(), snap.repos.len(), t.elapsed());
+        for s in snap.sessions.iter().take(5) {
+            println!("- [{}] {} | {:?} {:?} | task={:?} | tools={} skills={:?} rules={} mcp={:?}", s.status, s.title, s.repo_name, s.branch, s.task.as_ref().map(|t| &t.label), s.tool_calls, s.skills, s.rules.len(), s.mcp);
+        }
+        let t = std::time::Instant::now();
+        super::sessions::refresh();
+        println!("refresh incremental: {:?}", t.elapsed());
+        for r in snap.repos.iter().take(8) {
+            println!("repo {} {:?} task={:?} sessions={}", r.name, r.branch, r.task.as_ref().map(|t| &t.label), r.sessions);
+        }
+        let c = super::catalog::build();
+        println!("skills={} rules={} mcp={} hooks={} plugins={} agents={} commands={}", c.skills.len(), c.rules.len(), c.mcp.len(), c.hooks.len(), c.plugins.len(), c.agents.len(), c.commands.len());
+        for s in c.skills.iter().take(6) {
+            println!("  skill {} ({}) uses={} :: {}", s.name, s.source, s.uses, s.description.chars().take(60).collect::<String>());
+        }
+        for m in c.mcp.iter().take(6) {
+            println!("  mcp {} [{}] {} uses={}", m.name, m.agent, m.scope, m.uses);
+        }
+        let mem = super::memory::list();
+        println!("memory items={}", mem.len());
+        for a in super::accounts::detect() {
+            println!("  account {} detected={} id={:?} {}", a.product, a.detected, a.identity, a.detail);
+        }
+        println!("wispr import: {:?}", super::transcripts::import_wispr());
+        println!("transcripts={}", super::store::transcripts().len());
+    }
+}

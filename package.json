@@ -1,0 +1,35 @@
+{
+  "name": "pilothouse",
+  "productName": "Pilothouse",
+  "version": "0.1.0",
+  "description": "Harness de observabilidade para agentes de IA no dia a dia do dev (Tauri + Rust + React).",
+  "author": "Pilothouse",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "web:dev": "vite --config vite.config.ts",
+    "web:build": "vite build --config vite.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.web.json",
+    "dev": "bash -c 'source scripts/rust-env.sh && tauri dev'",
+    "build": "bash -c 'source scripts/rust-env.sh && tauri build'",
+    "test": "bash -c 'source scripts/rust-env.sh && cd src-tauri && cargo test --lib'"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@fontsource/inter-tight": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "lucide-react": "^1.92.0",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

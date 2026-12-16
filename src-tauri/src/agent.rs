@@ -1,0 +1,156 @@
+//! Dispara o Claude Code em modo headless (stream-json) e abre terminais no repo.
+use crate::store;
+use crate::types::*;
+use crate::util::*;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read};
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::{Mutex, OnceLock};
+
+static PROCS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
+fn procs() -> std::sync::MutexGuard<'static, HashMap<String, u32>> {
+    PROCS.get_or_init(Default::default).lock().unwrap()
+}
+
+pub fn find_claude() -> Option<PathBuf> {
+    let h = home();
+    for c in [h.join(".local").join("bin").join("claude.exe"), appdata().join("npm").join("claude.cmd")] {
+        if c.exists() {
+            return Some(c);
+        }
+    }
+    for dir in std::env::var("PATH").unwrap_or_default().split(';') {
+        for n in ["claude.exe", "claude.cmd"] {
+            let p = PathBuf::from(dir).join(n);
+            if !dir.is_empty() && p.exists() {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
+fn ev(kind: &str, name: impl Into<String>, detail: impl Into<String>) -> AgentEvent {
+    AgentEvent { ts: now_iso(), kind: kind.into(), name: name.into(), detail: Some(detail.into()) }
+}
+
+/// Roda o agente numa thread; `emit` recebe deltas de texto, eventos e o fim.
+pub fn run(stream_id: String, prompt: String, cwd: String, emit: impl Fn(StreamChunk) + Send + 'static) {
+    std::thread::spawn(move || {
+        let chunk = |c: StreamChunk| emit(StreamChunk { stream_id: stream_id.clone(), ..c });
+        let Some(exe) = find_claude() else {
+            chunk(StreamChunk { error: Some("Claude Code CLI não encontrado (esperado em ~/.local/bin/claude.exe).".into()), done: Some(true), ..Default::default() });
+            return;
+        };
+        let mode = store::settings().agent_permission_mode;
+        let args = ["-p", &prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", &mode];
+        let is_cmd = exe.extension().map(|e| e == "cmd").unwrap_or(false);
+        let mut cmd = if is_cmd {
+            let mut c = command("cmd.exe");
+            c.arg("/d").arg("/s").arg("/c").arg(&exe).args(args);
+            c
+        } else {
+            let mut c = command(&exe);
+            c.args(args);
+            c
+        };
+        let child = cmd.current_dir(&cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+        let mut child = match child {
+            Ok(c) => c,
+            Err(e) => {
+                chunk(StreamChunk { error: Some(e.to_string()), done: Some(true), ..Default::default() });
+                return;
+            }
+        };
+        procs().insert(stream_id.clone(), child.id());
+        let mut stderr = child.stderr.take();
+        let err_handle = std::thread::spawn(move || {
+            let mut s = String::new();
+            if let Some(e) = stderr.as_mut() {
+                let _ = e.read_to_string(&mut s);
+            }
+            s
+        });
+        if let Some(out) = child.stdout.take() {
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                let line = line.trim();
+                if line.is_empty() {
+                    continue;
+                }
+                let Ok(o) = serde_json::from_str::<Value>(line) else {
+                    chunk(StreamChunk { delta: Some(format!("{line}\n")), ..Default::default() });
+                    continue;
+                };
+                match o["type"].as_str().unwrap_or("") {
+                    "assistant" => {
+                        for p in o["message"]["content"].as_array().into_iter().flatten() {
+                            if p["type"] == "text" {
+                                chunk(StreamChunk { delta: Some(format!("{}\n", p["text"].as_str().unwrap_or(""))), ..Default::default() });
+                            } else if p["type"] == "tool_use" {
+                                let n = p["name"].as_str().unwrap_or("tool");
+                                let input = &p["input"];
+                                let (kind, name) = match n {
+                                    "Skill" => ("skill", input["skill"].as_str().unwrap_or("skill").to_string()),
+                                    "Agent" | "Task" => ("subagent", input["subagent_type"].as_str().unwrap_or("agent").to_string()),
+                                    m if m.starts_with("mcp__") => ("mcp", m.to_string()),
+                                    m => ("tool", m.to_string()),
+                                };
+                                let d = ["command", "file_path", "pattern", "description"].iter().find_map(|k| input[*k].as_str()).unwrap_or("");
+                                chunk(StreamChunk { event: Some(ev(kind, name, clip(d, 160))), ..Default::default() });
+                            }
+                        }
+                    }
+                    "result" => {
+                        let secs = o["duration_ms"].as_f64().unwrap_or(0.0) / 1000.0;
+                        let cost = o["total_cost_usd"].as_f64().map(|c| format!(" · US$ {c:.3}")).unwrap_or_default();
+                        let kind = if o["is_error"] == true { "error" } else { "text" };
+                        chunk(StreamChunk { event: Some(ev(kind, "resultado", format!("{} turnos · {secs:.0}s{cost}", o["num_turns"].as_u64().unwrap_or(0)))), ..Default::default() });
+                    }
+                    "system" if o["subtype"] == "init" => {
+                        chunk(StreamChunk { event: Some(ev("text", "sessão iniciada", format!("{} · {}", o["model"].as_str().unwrap_or(""), o["session_id"].as_str().unwrap_or("")))), ..Default::default() });
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let status = child.wait();
+        let err = err_handle.join().unwrap_or_default();
+        procs().remove(&stream_id);
+        let error = match status {
+            Ok(s) if s.success() => None,
+            Ok(s) => Some(if err.trim().is_empty() { format!("saiu com código {:?}", s.code()) } else { err.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect() }),
+            Err(e) => Some(e.to_string()),
+        };
+        chunk(StreamChunk { done: Some(true), error, ..Default::default() });
+    });
+}
+
+pub fn stop(stream_id: &str) {
+    if let Some(pid) = procs().remove(stream_id) {
+        let _ = command("taskkill").args(["/pid", &pid.to_string(), "/T", "/F"]).status();
+    }
+}
+
+/// Abre um terminal no repo (Windows Terminal se houver), opcionalmente já com o Claude.
+pub fn open_terminal(cwd: &str, with_claude: bool) -> Result<(), String> {
+    let exe = if with_claude { find_claude() } else { None };
+    let wt = local_appdata().join("Microsoft").join("WindowsApps").join("wt.exe");
+    let r = if wt.exists() {
+        let mut c = std::process::Command::new(wt);
+        c.arg("-d").arg(cwd);
+        if let Some(e) = &exe {
+            c.arg(e);
+        }
+        c.spawn()
+    } else {
+        let mut c = std::process::Command::new("cmd.exe");
+        c.args(["/c", "start", "", "cmd.exe", "/k"]);
+        if let Some(e) = &exe {
+            c.arg(e);
+        }
+        c.current_dir(cwd).spawn()
+    };
+    r.map(|_| ()).map_err(|e| e.to_string())
+}

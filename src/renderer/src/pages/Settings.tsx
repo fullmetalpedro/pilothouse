@@ -1,0 +1,270 @@
+import { useEffect, useState } from 'react'
+import { FolderPlus, X, Plus, Trash2, RefreshCw, Check, Info, Keyboard } from 'lucide-react'
+import { useApp, useLoad } from '../store'
+import { call, open } from '../api'
+import { Field, PageHead, Switch } from '../components/ui'
+import { uid } from '../util'
+import type { Settings, TaskRule } from '@shared/types'
+
+/** Testa regras no navegador. Regex do Rust → JS: (?i) vira flag. */
+function testRule(pattern: string, text: string): string | null {
+  try {
+    let flags = ''
+    let p = pattern
+    if (p.startsWith('(?i)')) {
+      flags = 'i'
+      p = p.slice(4)
+    }
+    const m = new RegExp(p, flags).exec(text)
+    return m ? m[1] ?? m[0] : null
+  } catch {
+    return null
+  }
+}
+
+function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+  return (
+    <div className="card pad col gap12" style={{ marginBottom: 16 }}>
+      <div>
+        <div className="h2">{title}</div>
+        {sub && <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{sub}</div>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export function SettingsPage() {
+  const { settings, setSettings, toast } = useApp()
+  const info = useLoad<{ version: string; dataDir: string }>('app:info')
+  const [projects, setProjects] = useState<string[]>([])
+  const [testText, setTestText] = useState('feature/AB#48213-ajuste-login')
+  const [adoUser, setAdoUser] = useState<string | null>(null)
+  const [rules, setRules] = useState<TaskRule[]>([])
+  useEffect(() => {
+    if (settings) setRules(settings.taskRules)
+  }, [settings?.taskRules])
+  if (!settings) return <div className="page muted">carregando…</div>
+  const s = settings
+  const patch = (p: Partial<Settings>) => void setSettings(p)
+
+  return (
+    <div className="page" style={{ maxWidth: 980 }}>
+      <PageHead eyebrow="Pilothouse" title="Configurações" sub="Tudo fica salvo localmente na pasta de dados do app." />
+
+      <Section title="Repositórios" sub="O Pilothouse descobre repos pelas sessões dos agentes e pelo Claude Code. Adicione pastas raiz para encontrar o resto (busca até 3 níveis).">
+        <div className="col gap4">
+          {s.scanRoots.length === 0 && <div className="muted" style={{ fontSize: 12 }}>Nenhuma pasta raiz extra.</div>}
+          {s.scanRoots.map((r) => (
+            <div key={r} className="row">
+              <span className="mono grow">{r}</span>
+              <button className="btn sm ghost icon" onClick={() => patch({ scanRoots: s.scanRoots.filter((x) => x !== r) })}>
+                <X size={12} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="row">
+          <button
+            className="btn sm"
+            onClick={async () => {
+              const p = await call<string | null>('dialog:pickFolder')
+              if (p && !s.scanRoots.includes(p)) {
+                await setSettings({ scanRoots: [...s.scanRoots, p] })
+                await call('repos:rescan')
+                toast('Pasta adicionada e repos reescaneados')
+              }
+            }}
+          >
+            <FolderPlus size={12} /> adicionar pasta
+          </button>
+          <button
+            className="btn sm ghost"
+            onClick={async () => {
+              await call('repos:rescan')
+              toast('Repos reescaneados')
+            }}
+          >
+            <RefreshCw size={12} /> reescanear
+          </button>
+          <span className="grow" />
+          <span className="row muted" style={{ fontSize: 12 }}>
+            sessão “ao vivo” se ativa nos últimos
+            <input className="input" type="number" min={15} style={{ width: 70 }} value={s.liveWindowSec} onChange={(e) => patch({ liveWindowSec: Math.max(15, Number(e.target.value) || 120) })} />s
+          </span>
+        </div>
+      </Section>
+
+      <Section title="Detecção automática de tarefa" sub="Regex aplicada à branch, depois ao título e ao primeiro prompt de cada sessão. O 1º grupo de captura vira o id (work item do DevOps ou chave do Jira).">
+        <div className="col gap8">
+          {rules.map((r, i) => {
+            const hit = testRule(r.pattern, testText)
+            return (
+              <div key={r.id} className="row">
+                <Switch on={r.enabled} onChange={(v) => setRules(rules.map((x, j) => (j === i ? { ...x, enabled: v } : x)))} />
+                <input className="input" style={{ width: 170 }} value={r.name} onChange={(e) => setRules(rules.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                <select className="select" style={{ width: 110 }} value={r.source} onChange={(e) => setRules(rules.map((x, j) => (j === i ? { ...x, source: e.target.value as TaskRule['source'] } : x)))}>
+                  <option value="ado">DevOps</option>
+                  <option value="jira">Jira</option>
+                </select>
+                <input className="input code grow" value={r.pattern} onChange={(e) => setRules(rules.map((x, j) => (j === i ? { ...x, pattern: e.target.value } : x)))} spellCheck={false} />
+                <span className={'chip ' + (hit ? 'task' : '')} style={{ minWidth: 80, justifyContent: 'center' }}>
+                  {hit ?? '—'}
+                </span>
+                <button className="btn sm ghost icon" onClick={() => setRules(rules.filter((_, j) => j !== i))}>
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+        <div className="row">
+          <button className="btn sm" onClick={() => setRules([...rules, { id: uid(), name: 'Nova regra', pattern: '', source: 'ado', enabled: true }])}>
+            <Plus size={12} /> regra
+          </button>
+          <input className="input code grow" value={testText} onChange={(e) => setTestText(e.target.value)} placeholder="teste: nome de branch ou título" />
+          <button
+            className="btn sm primary"
+            disabled={JSON.stringify(rules) === JSON.stringify(s.taskRules)}
+            onClick={async () => {
+              await setSettings({ taskRules: rules })
+              await call('snapshot:refresh')
+              toast('Regras salvas; sessões reclassificadas')
+            }}
+          >
+            salvar regras
+          </button>
+        </div>
+      </Section>
+
+      <Section title="Azure DevOps" sub="Organização detectada pelo MCP do Claude Code quando disponível. Use um PAT com escopo Work Items (Read & Write) em Conexões → Chaves.">
+        <div className="grid3">
+          <Field label="Organização">
+            <input className="input" value={s.ado.org} onChange={(e) => patch({ ado: { ...s.ado, org: e.target.value.trim() } })} placeholder="minha-org" />
+          </Field>
+          <Field label="Projeto">
+            {projects.length ? (
+              <select className="select" value={s.ado.project} onChange={(e) => patch({ ado: { ...s.ado, project: e.target.value } })}>
+                <option value="">(escolha)</option>
+                {projects.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            ) : (
+              <input className="input" value={s.ado.project} onChange={(e) => patch({ ado: { ...s.ado, project: e.target.value } })} />
+            )}
+          </Field>
+          <Field label="Time (opcional, para a sprint)">
+            <input className="input" value={s.ado.team} onChange={(e) => patch({ ado: { ...s.ado, team: e.target.value } })} />
+          </Field>
+        </div>
+        <div className="row">
+          <button
+            className="btn sm"
+            onClick={async () => {
+              await call('ado:detect')
+              await setSettings({})
+              toast(s.ado.org ? 'Organização já configurada' : 'Detecção concluída')
+            }}
+          >
+            detectar
+          </button>
+          <button
+            className="btn sm"
+            onClick={async () => {
+              try {
+                const p = await call<{ name: string }>('ado:test')
+                setAdoUser(p.name)
+                setProjects(await call<string[]>('ado:projects'))
+              } catch (e) {
+                setAdoUser(null)
+                toast(String(e), true)
+              }
+            }}
+          >
+            testar conexão
+          </button>
+          {adoUser && (
+            <span className="chip fin">
+              <Check size={11} /> {adoUser}
+            </span>
+          )}
+          {s.ado.detectedFrom && <span className="muted" style={{ fontSize: 11.5 }}>detectado via {s.ado.detectedFrom}</span>}
+        </div>
+      </Section>
+
+      <Section title="Jira" sub="Para abrir chaves detectadas (ex.: PROJ-123) direto no navegador.">
+        <Field label="URL base">
+          <input className="input" value={s.jiraBaseUrl} onChange={(e) => patch({ jiraBaseUrl: e.target.value.trim() })} placeholder="https://suaempresa.atlassian.net" />
+        </Field>
+      </Section>
+
+      <Section title="Barra de digitação e agentes">
+        <div className="grid3">
+          <Field label="Provedor padrão (perguntar)">
+            <select className="select" value={s.composerProvider} onChange={(e) => patch({ composerProvider: e.target.value as Settings['composerProvider'] })}>
+              <option value="anthropic">Claude</option>
+              <option value="openai">ChatGPT</option>
+              <option value="google">Gemini</option>
+            </select>
+          </Field>
+          {(['anthropic', 'openai', 'google'] as const).map((p) => (
+            <Field key={p} label={`Modelo ${p === 'anthropic' ? 'Claude' : p === 'openai' ? 'OpenAI' : 'Gemini'}`}>
+              <input className="input code" value={s.composerModel[p] ?? ''} onChange={(e) => patch({ composerModel: { ...s.composerModel, [p]: e.target.value.trim() } })} />
+            </Field>
+          ))}
+          <Field label="Permissão de agentes e rotinas" hint="Como o claude -p headless pode agir nos repos.">
+            <select className="select" value={s.agentPermissionMode} onChange={(e) => patch({ agentPermissionMode: e.target.value as Settings['agentPermissionMode'] })}>
+              <option value="plan">plan — só planeja, não altera</option>
+              <option value="default">default — pede permissão (sem resposta = nega)</option>
+              <option value="acceptEdits">acceptEdits — edita arquivos</option>
+            </select>
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Acesso remoto">
+        <div className="row">
+          <Switch on={s.remoteEnabled} onChange={(v) => patch({ remoteEnabled: v })} />
+          <span className="grow">Servidor para celular e widget</span>
+          porta
+          <input className="input" type="number" style={{ width: 90 }} value={s.remotePort} onChange={(e) => patch({ remotePort: Math.min(65535, Math.max(1024, Number(e.target.value) || 7788)) })} />
+        </div>
+        <div className="muted" style={{ fontSize: 12 }}>Pareamento, dispositivos, Tailscale e hooks ficam em Conexões.</div>
+      </Section>
+
+      <Section title="Atalhos">
+        <div className="grid2" style={{ fontSize: 12.5 }}>
+          {[
+            ['Ctrl+Shift+Space', 'traz o Pilothouse e foca a barra (global)'],
+            ['Ctrl+K', 'foca a barra de digitação'],
+            ['Ctrl+B', 'fixa / solta a barra lateral'],
+            ['Ctrl+1…8', 'troca de página'],
+            ['F11', 'maximiza'],
+            ['Win+H', 'ditado do Windows (sem chave de transcrição)']
+          ].map(([k, d]) => (
+            <div key={k} className="row">
+              <Keyboard size={12} />
+              <span className="kbd">{k}</span>
+              <span className="muted">{d}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Sobre">
+        <div className="row">
+          <Info size={13} />
+          <span className="grow">
+            Pilothouse <span className="mono">{info.data?.version}</span> · Tauri + Rust
+          </span>
+          {info.data && (
+            <button className="btn sm" onClick={() => void open.path(info.data!.dataDir)}>
+              abrir pasta de dados
+            </button>
+          )}
+        </div>
+      </Section>
+    </div>
+  )
+}
