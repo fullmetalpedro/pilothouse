@@ -10,6 +10,7 @@ import { KIND_GLYPH } from '../theme'
 import type { AgentSession } from '@shared/types'
 import { FilePanel, touchedFiles } from './FilePanel'
 import { LinkCtx, Linkify, LinkCards } from './Links'
+import { useLand } from '../fly'
 import { t, tn, useT } from '../i18n'
 
 export interface ChatItem {
@@ -79,10 +80,14 @@ export function ChatView({ id }: { id: string }) {
   // enquanto o agente trabalha, mostra o arquivo até onde estava + o que chega pelo stream
   const shown = live ? items.slice(0, live.base) : items
 
+  // quem acabou de enviar quer ver a própria mensagem chegar: volta para o fim mesmo se tinha rolado para cima
+  useEffect(() => {
+    if (live) stick.current = true
+  }, [live?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = scroller.current
     if (el && stick.current) el.scrollTop = el.scrollHeight
-  }, [shown.length, live?.text, live?.events.length, id])
+  }, [shown.length, live?.id, live?.text, live?.events.length, id])
 
   const groups = useMemo(() => group(shown), [shown])
   const files = useMemo(() => touchedFiles(items, s?.repo ?? s?.cwd), [items, s?.repo, s?.cwd])
@@ -284,7 +289,7 @@ function LiveRun({ r }: { r: Run }) {
   const tools = r.events.filter((e) => e.kind !== 'text' && e.kind !== 'error')
   return (
     <>
-      <div className="msg user">{r.prompt}</div>
+      <UserBubble text={r.prompt} />
       {r.needsLogin ? (
         <div className="login-card">
           <div>
@@ -325,5 +330,16 @@ function LiveRun({ r }: { r: Run }) {
         </>
       )}
     </>
+  )
+}
+
+/** A mensagem que acabou de sair do composer: anima o caminho até aqui. */
+function UserBubble({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLand(ref, text)
+  return (
+    <div ref={ref} className="msg user">
+      <Linkify text={text} />
+    </div>
   )
 }

@@ -6,6 +6,7 @@ import { startRun, stopRun, useRuns } from '../runs'
 import type { AgentSession } from '@shared/types'
 import { DICTATE } from '../os'
 import { t, getLang } from '../i18n'
+import { launch } from '../fly'
 
 // O texto diz o que fazer: "nota: …" ou "# …" vai para a memória, "…?" é pergunta (o agente só lê),
 // o resto é tarefa para o agente, no repositório do contexto (ou na própria sessão, dentro do chat).
@@ -73,11 +74,13 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
         return
       }
       if (live) return
+      launch(msg, ta.current)
       startRun({ prompt: msg, cwd: session.cwd || session.repo || '', resume: session.id, mode, profile: session.profile ?? undefined, base })
       setText('')
       return
     }
     if (!repo) return toast(t('Nenhum repositório encontrado — adicione uma pasta em Configurações'), true)
+    launch(msg, ta.current)
     const r = startRun({ prompt: msg, cwd: repo, mode })
     setText('')
     setOpenSession('run:' + r.id)
