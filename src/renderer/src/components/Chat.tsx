@@ -11,6 +11,7 @@ import type { AgentSession } from '@shared/types'
 import { FilePanel, touchedFiles } from './FilePanel'
 import { LinkCtx, Linkify, LinkCards } from './Links'
 import { useLand } from '../fly'
+import { Checklist } from './Checklist'
 import { t, tn, useT } from '../i18n'
 
 export interface ChatItem {
@@ -90,6 +91,7 @@ export function ChatView({ id }: { id: string }) {
   }, [shown.length, live?.id, live?.text, live?.events.length, id])
 
   const groups = useMemo(() => group(shown), [shown])
+  const said = useMemo(() => [...shown.filter((x) => x.role === 'assistant').map((x) => x.text), ...(live?.text ? [live.text] : [])], [shown, live?.text])
   const files = useMemo(() => touchedFiles(items, s?.repo ?? s?.cwd), [items, s?.repo, s?.cwd])
 
   const togglePanel = (v: boolean) => {
@@ -199,7 +201,7 @@ export function ChatView({ id }: { id: string }) {
           ))}
         </div>
       </div>
-      {s ? <Composer session={s} base={items.length} /> : <div className="composer-spacer" />}
+      {s ? <Composer session={s} base={items.length} top={<Checklist texts={said} sid={s.id} />} /> : <div className="composer-spacer" />}
       </div>
       {panel && (
         <FilePanel

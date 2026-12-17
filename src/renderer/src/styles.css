@@ -2541,3 +2541,94 @@ html.hud body {
     transform: translateY(3px);
   }
 }
+
+/* ---------- checklist da sessão (acima do composer) ---------- */
+.checklist {
+  position: relative;
+  max-width: 680px;
+  margin: 0 auto 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r4);
+  background: var(--panel);
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.cl-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cl-head:hover {
+  color: var(--ink-2);
+}
+.cl-head .dt {
+  color: var(--ink-4);
+  min-width: 0;
+  flex: 1;
+}
+.cl-count {
+  color: var(--ink-2);
+}
+.checklist.all .cl-count {
+  color: var(--ok);
+}
+.cl-bar {
+  width: 56px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+  flex: none;
+}
+.cl-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  transition: width 0.3s var(--ease);
+}
+.cl-list {
+  list-style: none;
+  margin: 6px 0 2px;
+  padding: 0 0 0 22px;
+  max-height: 180px;
+  overflow: auto;
+  font-family: var(--sans, inherit);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.cl-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+}
+.cl-list label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+}
+.cl-list input {
+  accent-color: var(--ok);
+  margin: 0;
+  flex: none;
+  transform: translateY(1px);
+}
+.cl-list li.done span {
+  color: var(--ink-4);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-2);
+}
+.cl-by {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-4);
+}
+.cl-note {
+  font-style: normal;
+  color: var(--ink-3);
+}

@@ -12,7 +12,9 @@ use std::sync::OnceLock;
 // comentário em palavras em vez de mostrar um modelo com <!-- -->.
 pub const DEFAULT: &str = DEFAULT_PT;
 
-pub const DEFAULT_PT: &str = r#"## Organização das sessões (Pilothouse)
+macro_rules! base_pt {
+    () => {
+        r#"## Organização das sessões (Pilothouse)
 Esta máquina organiza as sessões de agentes por repositório e tarefa. Na primeira resposta de cada sessão, e sempre que o trabalho mudar de tarefa, escreva numa linha própria um comentário HTML invisível, sem comentar sobre ele. O comentário abre com os quatro caracteres menor-que, exclamação, hífen, hífen; depois vem pilothouse: tarefa="…"; e fecha com hífen, hífen, maior-que.
 
 - Se houver card (Azure DevOps, Jira…), o valor começa pelo id, p.ex. AB#48213 Ajustar login.
@@ -20,9 +22,12 @@ Esta máquina organiza as sessões de agentes por repositório e tarefa. Na prim
 - Para análise, pergunta ou pesquisa que não é de um repositório ou tarefa específica: geral.
 - Não repita o comentário enquanto a tarefa for a mesma.
 
-O Pilothouse mostra suas respostas em markdown completo. Para comparar números, um bloco de código chart com JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} vira gráfico (bar, line, area, pie, donut); blocos mermaid viram diagrama; blocos html ou svg viram visual animado isolado. Use só quando ajudar a entender."#;
+O Pilothouse mostra suas respostas em markdown completo. Para comparar números, um bloco de código chart com JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} vira gráfico (bar, line, area, pie, donut); blocos mermaid viram diagrama; blocos html ou svg viram visual animado isolado. Use só quando ajudar a entender."#
+    };
+}
+pub const DEFAULT_PT: &str = concat!(base_pt!(), "\n\n", r#"Quando a demanda tiver várias etapas, inclusive fora do código (p.ex. testar a entrega de outro dev: rodar os testes no Azure DevOps, abrir o bug, avisar quem fez), comece com um checklist em markdown, um item curto por etapa, como - [ ] Rodar os testes no DevOps. O Pilothouse fixa esse checklist na sessão para o dev acompanhar e marcar. A cada avanço, repita a lista inteira com - [x] nos itens que você concluiu e conferiu; deixe em aberto o que depende de outra pessoa ou que você não pôde confirmar. Mantenha o texto de cada item igual entre as versões; um comentário vai depois de um travessão, como - [ ] Rodar os testes — sem permissão para executar. Pedido de uma etapa só não precisa de checklist."#);
 
-/// Versão anterior (sem a linha dos gráficos): conta como regra pronta e é trocada pela atual.
+/// Versões anteriores (sem o checklist; antes, sem a linha dos gráficos): conta como regra pronta e é trocada pela atual.
 const PREV_PT_1: &str = r#"## Organização das sessões (Pilothouse)
 Esta máquina organiza as sessões de agentes por repositório e tarefa. Na primeira resposta de cada sessão, e sempre que o trabalho mudar de tarefa, escreva numa linha própria um comentário HTML invisível, sem comentar sobre ele. O comentário abre com os quatro caracteres menor-que, exclamação, hífen, hífen; depois vem pilothouse: tarefa="…"; e fecha com hífen, hífen, maior-que.
 
@@ -31,7 +36,9 @@ Esta máquina organiza as sessões de agentes por repositório e tarefa. Na prim
 - Para análise, pergunta ou pesquisa que não é de um repositório ou tarefa específica: geral.
 - Não repita o comentário enquanto a tarefa for a mesma."#;
 
-pub const DEFAULT_EN: &str = r#"## Session tracking (Pilothouse)
+macro_rules! base_en {
+    () => {
+        r#"## Session tracking (Pilothouse)
 This machine groups agent sessions by repository and task. In your first reply of every session, and whenever the work moves to a different task, write an invisible HTML comment on its own line, without mentioning it. The comment opens with the four characters less-than, exclamation mark, hyphen, hyphen; then comes pilothouse: task="…"; and it closes with hyphen, hyphen, greater-than.
 
 - If there is a ticket (Azure DevOps, Jira…), start the value with its id, e.g. AB#48213 Fix login.
@@ -39,9 +46,14 @@ This machine groups agent sessions by repository and task. In your first reply o
 - For analysis, questions or research that don't belong to a specific repository or task: general.
 - Don't repeat the comment while the task stays the same.
 
-Pilothouse renders your replies as full markdown. To compare numbers, a chart code block containing JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} becomes a chart (bar, line, area, pie, donut); mermaid blocks become diagrams; html or svg code blocks become a sandboxed, animated visual. Use them only when they help."#;
+Pilothouse renders your replies as full markdown. To compare numbers, a chart code block containing JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} becomes a chart (bar, line, area, pie, donut); mermaid blocks become diagrams; html or svg code blocks become a sandboxed, animated visual. Use them only when they help."#
+    };
+}
+pub const DEFAULT_EN: &str = concat!(base_en!(), "\n\n", r#"When the request has several steps, including ones outside the code (e.g. testing another dev's delivery: run the tests in Azure DevOps, file the bug, tell whoever built it), start with a markdown checklist, one short item per step, like - [ ] Run the tests in DevOps. Pilothouse pins that checklist to the session so the dev can follow and tick it. Each time you make progress, repeat the whole list with - [x] on the items you finished and verified; leave open what depends on someone else or what you couldn't confirm. Keep each item's wording the same across versions; put a comment after an em dash, like - [ ] Run the tests — no permission to execute. A one-step request needs no checklist."#);
 
-pub const DEFAULT_FR: &str = r#"## Suivi des sessions (Pilothouse)
+macro_rules! base_fr {
+    () => {
+        r#"## Suivi des sessions (Pilothouse)
 Cette machine regroupe les sessions d'agents par dépôt et par tâche. Dans votre première réponse de chaque session, et chaque fois que le travail change de tâche, écrivez sur une ligne à part un commentaire HTML invisible, sans le mentionner. Le commentaire s'ouvre avec les quatre caractères inférieur à, point d'exclamation, tiret, tiret ; vient ensuite pilothouse: tâche="…" ; et il se ferme avec tiret, tiret, supérieur à.
 
 - S'il y a un ticket (Azure DevOps, Jira…), la valeur commence par son identifiant, p. ex. AB#48213 Corriger la connexion.
@@ -49,7 +61,12 @@ Cette machine regroupe les sessions d'agents par dépôt et par tâche. Dans vot
 - Pour une analyse, une question ou une recherche qui ne relève d'aucun dépôt ni d'aucune tâche : général.
 - Ne répétez pas le commentaire tant que la tâche reste la même.
 
-Pilothouse affiche vos réponses en markdown complet. Pour comparer des chiffres, un bloc de code chart contenant du JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} devient un graphique (bar, line, area, pie, donut) ; les blocs mermaid deviennent des diagrammes ; les blocs html ou svg deviennent un visuel animé isolé. Ne les utilisez que s'ils aident à comprendre."#;
+Pilothouse affiche vos réponses en markdown complet. Pour comparer des chiffres, un bloc de code chart contenant du JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} devient un graphique (bar, line, area, pie, donut) ; les blocs mermaid deviennent des diagrammes ; les blocs html ou svg deviennent un visuel animé isolé. Ne les utilisez que s'ils aident à comprendre."#
+    };
+}
+pub const DEFAULT_FR: &str = concat!(base_fr!(), "\n\n", r#"Quand la demande comporte plusieurs étapes, y compris hors du code (p. ex. tester la livraison d'un autre dev : lancer les tests dans Azure DevOps, ouvrir le bug, prévenir l'auteur), commencez par une checklist en markdown, un élément court par étape, comme - [ ] Lancer les tests dans DevOps. Pilothouse épingle cette checklist dans la session pour que le dev la suive et la coche. À chaque avancée, reprenez la liste entière avec - [x] sur les éléments terminés et vérifiés ; laissez ouvert ce qui dépend de quelqu'un d'autre ou que vous n'avez pas pu confirmer. Gardez le même libellé pour chaque élément d'une version à l'autre ; un commentaire vient après un tiret cadratin, comme - [ ] Lancer les tests — pas la permission de les exécuter. Une demande d'une seule étape n'a pas besoin de checklist."#);
+
+const PREV_1: [&str; 3] = [base_pt!(), base_en!(), base_fr!()];
 
 /// Idioma efetivo: o escolhido nas configurações ou o do sistema.
 pub fn lang(s: &Settings) -> &'static str {
@@ -75,7 +92,7 @@ pub fn default_for(s: &Settings) -> &'static str {
 /// A regra guardada é uma das versões prontas (não foi personalizada)?
 pub fn is_stock(r: &str) -> bool {
     let r = r.trim();
-    r.is_empty() || is_old_rule(r) || [DEFAULT_PT, DEFAULT_EN, DEFAULT_FR, PREV_PT_1].iter().any(|d| d.trim() == r)
+    r.is_empty() || is_old_rule(r) || [DEFAULT_PT, DEFAULT_EN, DEFAULT_FR, PREV_PT_1].iter().chain(PREV_1.iter()).any(|d| d.trim() == r)
 }
 
 /// Versões antigas da regra (com o modelo em comentário, que o Claude Code apagava): trocadas pela atual.
@@ -205,6 +222,7 @@ mod tests {
         assert_eq!(scan_tag("pilothouse: tâche=\"Refactoriser\"").as_deref(), Some("Refactoriser"));
         assert_eq!(tag_to_task("General", &Settings::default()).id, "geral");
         assert!(is_stock(DEFAULT_EN) && !is_stock("minha regra"));
+        assert!(is_stock(base_fr!()) && DEFAULT_PT.contains("- [x]") && !DEFAULT_FR.contains("<!--"));
         assert_eq!(tag_to_task("5102 Estorno parcial", &Settings::default()).id, tag_to_task("5102 Planejar testes", &Settings::default()).id);
         assert_eq!(tag_to_task("PAG-77 Ajuste", &Settings::default()).id, "PAG-77");
         assert_eq!(tag_to_task("Refatorar fila", &Settings::default()).id, "refatorar-fila");

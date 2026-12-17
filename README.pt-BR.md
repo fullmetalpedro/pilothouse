@@ -40,6 +40,10 @@ aparecem sozinhos em poucos segundos.
 agrupadas, skills e subagentes em destaque. Responda ali mesmo e a conversa continua na mesma sessão.
 Terminou com `?`, o agente só lê; começou com `nota:`, vai para a memória. O resto é tarefa.
 
+**Checklist nas demandas de várias etapas.** Quando o pedido tem várias etapas — testar a entrega de
+outro dev: rodar os testes, abrir o bug, atualizar o card —, o agente abre um checklist e vai riscando
+conforme avança. O Pilothouse prende a lista acima do campo de mensagem, com o progresso, e você também marca.
+
 **Veja o que o agente mexe.** O painel de arquivos lista o que foi lido, editado e criado, com o diff de
 cada edição e a prévia do arquivo — Markdown, código, imagem, vídeo, áudio, PDF, HTML e CSV. Enquanto o
 agente trabalha, o painel acompanha a última alteração.
@@ -67,8 +71,8 @@ estão no **[INSTALL.md](INSTALL.md)** (escrito para que um agente consiga segui
 
 | | Instalador | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.1_x64-setup.exe` | por usuário, sem admin, ~4 MB |
-| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.1_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.2_x64-setup.exe` | por usuário, sem admin, ~4 MB |
+| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.2_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
 
 Para conversar com os agentes é preciso o [Claude Code](https://docs.claude.com/en/docs/claude-code). Sessões
 do Codex e do Gemini CLI aparecem quando existem.

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUp, Square, Mic } from 'lucide-react'
 import { call } from '../api'
 import { useApp } from '../store'
@@ -14,7 +14,7 @@ import { launch } from '../fly'
 const NOTE =
   /^(#\s*|nota\s*:?\s+|anot[ae]\s*:?\s+|lembr[ae](?:r)?\s*:?\s+|memoriz[ae]\s*:?\s+|note\s*:\s*|remember\s*:?\s+|(?:retiens|retenez)\s*:?\s+|(?:rappelle[- ]toi|rappelez[- ]vous)\s*:?\s+)/i
 
-export function Composer({ session, base }: { session?: AgentSession; base?: number }) {
+export function Composer({ session, base, top }: { session?: AgentSession; base?: number; top?: ReactNode }) {
   const { snap, repoFilter, composerFocusTick, composerPreset, toast, setOpenSession } = useApp()
   const runs = useRuns()
   const [text, setText] = useState('')
@@ -130,6 +130,7 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
   const placeholder = transcribing ? t('transcrevendo…') : session ? t('Responder…') : repoName ? t('O que fazer em {repo}?', { repo: repoName }) : t('O que fazer?')
   return (
     <div className="composer-wrap">
+      {top}
       <div className={'composer' + (focus ? ' focus' : '')} data-tour="composer">
         <textarea
           ref={ta}
