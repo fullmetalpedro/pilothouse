@@ -6,21 +6,34 @@ import { Empty, Field, Modal, Switch, Tabs } from '../components/ui'
 import { ago, short, AGENT_LABEL } from '../util'
 import type { Catalog, LibraryRule, SkillInfo, RuleFile } from '@shared/types'
 
-type T = 'skills' | 'rules' | 'library' | 'mcp' | 'hooks' | 'agents'
+type T = 'skills' | 'rules' | 'tools'
+
+const EXPLAIN: Record<T, string> = {
+  skills: 'Habilidades que o agente chama quando a tarefa pede: um nome, quando usar e as instruções.',
+  rules: 'Instruções que o agente lê sempre, em todo projeto ou só num repositório (CLAUDE.md, AGENTS.md, regras).',
+  tools: 'O que os agentes conseguem acionar: servidores MCP, hooks, subagentes, comandos e plugins.'
+}
 
 export function LibraryPage() {
   const cat = useLoad<Catalog>('catalog:get')
-  const [tab, setTab] = useState<T>(() => (localStorage.getItem('ph.libtab') as T) || 'skills')
+  const [tab, setTab] = useState<T>(() => {
+    const t = localStorage.getItem('ph.libtab')
+    return t === 'rules' || t === 'tools' ? t : 'skills'
+  })
+  const [ruleView, setRuleView] = useState<'files' | 'library'>('files')
   const c = cat.data
   return (
     <div className="page flush" style={{ flexDirection: 'column' }}>
       <div className="row" style={{ padding: '18px 24px 12px', borderBottom: '1px solid var(--line)' }}>
         <div className="grow">
-          <div className="eyebrow">O que seus agentes têm à disposição</div>
-          <h1 className="h1" style={{ fontSize: 22, marginTop: 4 }}>
+          <h1 className="h1" style={{ fontSize: 22 }}>
             Skills & Regras
           </h1>
+          <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>
+            {EXPLAIN[tab]}
+          </div>
         </div>
+        <span data-tour="lib-tabs">
         <Tabs
           value={tab}
           onChange={(v) => {
@@ -29,13 +42,11 @@ export function LibraryPage() {
           }}
           items={[
             { id: 'skills', label: <><Sparkles size={12} /> Skills {c ? c.skills.length : ''}</> },
-            { id: 'rules', label: <><ScrollText size={12} /> Arquivos de regras {c ? c.rules.length : ''}</> },
-            { id: 'library', label: <><LibIcon size={12} /> Biblioteca</> },
-            { id: 'mcp', label: <><Plug size={12} /> MCP {c ? c.mcp.length : ''}</> },
-            { id: 'hooks', label: <><Webhook size={12} /> Hooks {c ? c.hooks.length : ''}</> },
-            { id: 'agents', label: <><Users size={12} /> Subagentes & comandos</> }
+            { id: 'rules', label: <><ScrollText size={12} /> Regras {c ? c.rules.length : ''}</> },
+            { id: 'tools', label: <><Plug size={12} /> Ferramentas</> }
           ]}
         />
+        </span>
         <button className="btn sm ghost icon" title="Recarregar catálogo" onClick={() => void cat.reload()}>
           <RefreshCw size={12} />
         </button>
@@ -46,27 +57,42 @@ export function LibraryPage() {
         ) : tab === 'skills' ? (
           <SkillsTab skills={c.skills} reload={cat.reload} />
         ) : tab === 'rules' ? (
-          <RulesTab rules={c.rules} reload={cat.reload} />
-        ) : tab === 'library' ? (
-          <LibraryTab />
-        ) : tab === 'mcp' ? (
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <div className="row" style={{ padding: '10px 24px', borderBottom: '1px solid var(--line)' }}>
+              <div className="seg">
+                <span className={ruleView === 'files' ? 'on' : ''} onClick={() => setRuleView('files')}>
+                  nos agentes e repositórios
+                </span>
+                <span className={ruleView === 'library' ? 'on' : ''} onClick={() => setRuleView('library')}>
+                  <LibIcon size={11} style={{ verticalAlign: -1 }} /> biblioteca do app
+                </span>
+              </div>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {ruleView === 'files' ? 'Os arquivos de instrução que os agentes já leem hoje.' : 'Regras guardadas no app e publicadas nos repositórios que você escolher.'}
+              </span>
+            </div>
+            <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>{ruleView === 'files' ? <RulesTab rules={c.rules} reload={cat.reload} /> : <LibraryTab />}</div>
+          </div>
+        ) : (
           <div className="page">
+            <div className="h2 row" style={{ marginBottom: 10 }}>
+              <Plug size={15} /> Servidores MCP <span className="muted mono" style={{ fontSize: 12 }}>{c.mcp.length}</span>
+            </div>
             <Table
               head={['servidor', 'agente', 'escopo', 'transporte', 'comando / url', 'usos']}
               rows={c.mcp.map((m) => [<b className="mono">{m.name}</b>, AGENT_LABEL[m.agent], m.scope, m.transport, <span className="mono ellipsis" title={m.command} style={{ maxWidth: 380, display: 'inline-block' }}>{m.command}</span>, <span className="mono">{m.uses || ''}</span>])}
             />
-          </div>
-        ) : tab === 'hooks' ? (
-          <div className="page">
+            <div className="h2 row" style={{ margin: '28px 0 10px' }}>
+              <Webhook size={15} /> Hooks <span className="muted mono" style={{ fontSize: 12 }}>{c.hooks.length}</span>
+            </div>
             {c.hooks.length === 0 ? <Empty>Nenhum hook configurado. Em Conexões → Celular você pode instalar os hooks de atenção do Pilothouse.</Empty> : <Table head={['evento', 'matcher', 'comando', 'origem']} rows={c.hooks.map((h) => [<b className="mono">{h.event}</b>, h.matcher, <span className="mono" style={{ fontSize: 11.5 }}>{h.command}</span>, h.source])} />}
-          </div>
-        ) : (
-          <div className="page">
-            <div className="h2" style={{ marginBottom: 10 }}>Subagentes</div>
+            <div className="h2 row" style={{ margin: '28px 0 10px' }}>
+              <Users size={15} /> Subagentes
+            </div>
             {c.agents.length === 0 ? <Empty>Nenhum subagente customizado (~/.claude/agents ou .claude/agents nos repos).</Empty> : <Table head={['nome', 'descrição', 'origem']} rows={c.agents.map((a) => [<b className="mono click" onClick={() => void open.path(a.path)}>{a.name}</b>, a.description, a.source])} />}
-            <div className="h2" style={{ margin: '24px 0 10px' }}>Comandos (slash)</div>
+            <div className="h2" style={{ margin: '28px 0 10px' }}>Comandos (slash)</div>
             {c.commands.length === 0 ? <Empty>Nenhum comando customizado.</Empty> : <Table head={['comando', 'descrição', 'origem']} rows={c.commands.map((a) => [<b className="mono" onClick={() => void open.path(a.path)}>/{a.name}</b>, a.description, a.source])} />}
-            <div className="h2" style={{ margin: '24px 0 10px' }}>Plugins</div>
+            <div className="h2" style={{ margin: '28px 0 10px' }}>Plugins</div>
             <Table head={['plugin', 'marketplace', 'ativo']} rows={c.plugins.map((p) => [<b className="mono">{p.name}</b>, p.marketplace, p.enabled ? 'sim' : 'não'])} />
           </div>
         )}
@@ -138,6 +164,7 @@ function SkillsTab({ skills, reload }: { skills: SkillInfo[]; reload: () => Prom
             </div>
             <button
               className="btn primary"
+              data-tour="lib-new"
               onClick={() => {
                 setSel(null)
                 setDraft({ name: '', description: '', body: '# Instruções\n\nQuando usar:\n- \n\nPassos:\n1. \n', scope: 'user' })
@@ -157,7 +184,7 @@ function SkillsTab({ skills, reload }: { skills: SkillInfo[]; reload: () => Prom
             ))}
           </div>
         </div>
-        <div className="left-list">
+        <div className="left-list" data-tour="lib-list">
           {list.map((s) => (
             <div key={s.name + s.path} className={'list-row' + (sel === s ? ' active' : '')} style={{ alignItems: 'flex-start' }} onClick={() => setSel(s)}>
               <div className="grow">

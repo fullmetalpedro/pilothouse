@@ -41,6 +41,7 @@ export function TranscriptsPage() {
 
   return (
     <div className="page">
+      <div data-tour="tr-head">
       <PageHead eyebrow="Voz → memória" title="Transcrições" sub="Ditados do Wispr Flow, de uma pasta sua e da barra de digitação, agrupados por dia na memória e ligados ao repo e à task que mencionam.">
         <button className="btn" disabled={busy} onClick={() => void importer('transcripts:importWispr', 'Wispr Flow')}>
           <Download size={13} /> importar Wispr
@@ -49,6 +50,7 @@ export function TranscriptsPage() {
           <FolderOpen size={13} /> ler pasta
         </button>
       </PageHead>
+      </div>
 
       <div className="stats" style={{ marginBottom: 16 }}>
         <div className="stat">
@@ -111,6 +113,7 @@ export function TranscriptsPage() {
         ))}
       </div>
 
+      <div data-tour="tr-list">
       {items.length === 0 ? (
         <Empty>
           <AudioLines size={20} />
@@ -162,6 +165,7 @@ export function TranscriptsPage() {
           </div>
         ))
       )}
+      </div>
     </div>
   )
 }

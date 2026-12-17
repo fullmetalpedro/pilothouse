@@ -160,7 +160,7 @@ export interface MemoryItem {
 }
 
 export interface Account {
-  provider: 'anthropic' | 'openai' | 'google' | 'microsoft'
+  provider: string
   product: string
   detected: boolean
   identity: string | null
@@ -244,6 +244,9 @@ export interface Settings {
   hudEnabled: boolean
   hudCorner: 'bottom-right' | 'top-right' | 'bottom-left' | 'top-left'
   tourDone: boolean
+  toursSeen: string[]
+  systemRule: string
+  systemRuleEnabled: boolean
 }
 
 export interface Snapshot {

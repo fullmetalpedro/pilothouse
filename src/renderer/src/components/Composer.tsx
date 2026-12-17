@@ -5,6 +5,7 @@ import { useApp } from '../store'
 import { Md } from './ui'
 import { uid, KIND_LABEL } from '../util'
 import { KIND_GLYPH } from '../theme'
+import { ActStack } from './Hud'
 import type { ApiKeyStatus, ChatMessage, StreamChunk, AgentEvent, MemoryItem } from '@shared/types'
 
 type Mode = 'ask' | 'agent' | 'note' | 'task'
@@ -212,7 +213,8 @@ export function Composer() {
 
   const cur = MODES.find((m) => m.id === mode)!
   return (
-    <div className="composer-wrap" data-tour="composer">
+    <div className="composer-wrap">
+      <ActStack />
       {items.length > 0 && (
         <div className="thread" ref={threadRef}>
           <div className="row" style={{ position: 'sticky', top: -12, marginTop: -4, justifyContent: 'flex-end' }}>
@@ -238,7 +240,7 @@ export function Composer() {
                         <span className="muted ellipsis grow">{e.detail}</span>
                       </div>
                     ))}
-                    {streaming && i === items.length - 1 && !(m.events ?? []).length && <span className="muted mono">iniciando o Claude Code…</span>}
+                    {streaming && i === items.length - 1 && !(m.events ?? []).length && <span className="muted mono">iniciando o agente…</span>}
                   </div>
                 )}
                 <Md text={m.content || (streaming && i === items.length - 1 && m.role === 'assistant' ? '…' : '')} />
@@ -248,7 +250,7 @@ export function Composer() {
           )}
         </div>
       )}
-      <div className={'composer' + (focus ? ' focus' : '')}>
+      <div className={'composer' + (focus ? ' focus' : '')} data-tour="composer">
         <textarea
           ref={ta}
           rows={1}

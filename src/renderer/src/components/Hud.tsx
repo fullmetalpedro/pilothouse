@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { on } from '../api'
+import { useApp } from '../store'
 import { applyTheme, KIND_GLYPH } from '../theme'
 import { KIND_LABEL } from '../util'
 import type { Activation } from '@shared/types'
@@ -50,6 +51,20 @@ export function ActPill({ a, demo }: { a: Item; demo?: boolean }) {
       <span className="k">{what}</span>
       <span className="ellipsis">{a.name}</span>
       {a.repo && <span className="w ellipsis">· {a.repo}</span>}
+    </div>
+  )
+}
+
+/** Avisos dentro do app: no centro, logo acima da caixa de texto. */
+export function ActStack() {
+  const items = useActivations()
+  const { tour } = useApp()
+  return (
+    <div className="acts" data-tour="acts">
+      {tour === 'main' && items.length === 0 && <ActPill demo a={{ key: 'demo', sessionId: '', session: '', repo: 'meu-repo', agent: '', kind: 'skill', name: 'code-review', ts: '' }} />}
+      {items.map((a) => (
+        <ActPill key={a.key} a={a} />
+      ))}
     </div>
   )
 }

@@ -289,6 +289,11 @@ fn ingest(st: &mut ParseState, o: &Value) {
                 st.s.tokens.cache_read += u["cache_read_input_tokens"].as_u64().unwrap_or(0);
             }
             for part in m["content"].as_array().into_iter().flatten() {
+                if part["type"] == "text" {
+                    if let Some(t) = part["text"].as_str().and_then(crate::sysrule::scan_tag) {
+                        st.s.tag = Some(t);
+                    }
+                }
                 if part["type"] != "tool_use" {
                     continue;
                 }
@@ -459,6 +464,12 @@ fn parse_codex(f: &FileInfo) -> Option<AgentSession> {
                         s.events.push(ev(&ts, "tool", name.clone(), Some(clip(&detail, 140))));
                     }
                     s.last_action = Some(if detail.is_empty() { name } else { format!("{name} · {}", clip(&detail, 100)) });
+                } else if t == "message" && p["role"] == "assistant" {
+                    for c in p["content"].as_array().into_iter().flatten() {
+                        if let Some(tag) = c["text"].as_str().and_then(crate::sysrule::scan_tag) {
+                            s.tag = Some(tag);
+                        }
+                    }
                 } else if t == "message" && p["role"] == "user" {
                     let txt = p["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join(" ");
                     let txt = txt.trim();
@@ -578,7 +589,11 @@ pub fn refresh() -> bool {
         if let (Some(r), None, false) = (&root, &s.branch, s.status == "done") {
             s.branch = git_branch(r);
         }
-        s.task = taskdetect::detect(&[s.branch.as_deref(), Some(&s.title), s.last_prompt.as_deref()], &settings);
+        // a tarefa declarada pelo agente (regra do sistema) vale mais que a detecção por padrão
+        s.task = match s.tag.as_deref() {
+            Some(t) => Some(crate::sysrule::tag_to_task(t, &settings)),
+            None => taskdetect::detect(&[s.branch.as_deref(), Some(&s.title), s.last_prompt.as_deref()], &settings),
+        };
         s.attention = i.attention.get(&s.id).and_then(|(st, ts)| if st == "finished" && now - ts > 30 * 60_000 { None } else { Some(st.clone()) });
         sessions.push(s);
     }

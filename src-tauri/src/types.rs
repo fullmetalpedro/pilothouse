@@ -73,6 +73,9 @@ pub struct AgentSession {
     pub attention: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
+    /// tarefa declarada pelo próprio agente (regra do sistema), ex.: "AB#48213 Ajustar login" ou "geral"
+    #[serde(skip)]
+    pub tag: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -138,6 +141,9 @@ pub struct Settings {
     pub hud_enabled: bool,
     pub hud_corner: String,
     pub tour_done: bool,
+    pub tours_seen: Vec<String>,
+    pub system_rule: String,
+    pub system_rule_enabled: bool,
 }
 
 impl Default for Settings {
@@ -172,6 +178,9 @@ impl Default for Settings {
             hud_enabled: true,
             hud_corner: "bottom-right".into(),
             tour_done: false,
+            tours_seen: vec![],
+            system_rule: crate::sysrule::DEFAULT.into(),
+            system_rule_enabled: true,
         }
     }
 }

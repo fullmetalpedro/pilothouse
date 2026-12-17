@@ -1,0 +1,115 @@
+//! Regra do sistema: um bloco de instruções que o app mantém nas instruções globais de cada agente
+//! (CLAUDE.md de cada perfil do Claude Code, AGENTS.md do Codex, GEMINI.md do Gemini).
+//! Com ela o próprio agente declara em qual tarefa a sessão está, num comentário HTML que não aparece
+//! no chat. O app lê esse comentário; a detecção por padrão (branch/prompt) fica só como reserva.
+use crate::types::{Settings, TaskRef};
+use crate::util::*;
+use regex::Regex;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+pub const DEFAULT: &str = r#"## Organização das sessões (Pilothouse)
+Esta máquina organiza as sessões de agentes por repositório e tarefa. Na primeira resposta de cada sessão, e sempre que o trabalho mudar de tarefa, inclua numa linha própria, sem comentar sobre ela:
+
+<!-- pilothouse: tarefa="ID e nome curto" -->
+
+- Se houver card (Azure DevOps, Jira…), comece pelo id: tarefa="AB#48213 Ajustar login".
+- Sem card, use um nome curto do que está sendo feito: tarefa="Refatorar fila de notas".
+- Para análise, pergunta ou pesquisa que não é de um repositório ou tarefa específica: tarefa="geral".
+- Não repita a linha enquanto a tarefa for a mesma."#;
+
+const BEGIN: &str = "<!-- pilothouse:begin · bloco mantido pelo Pilothouse (edite em Configurações → Regra do sistema) -->";
+const END: &str = "<!-- pilothouse:end -->";
+
+fn re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r#"(?i)<!--\s*pilothouse\s*:?\s*tarefa\s*[=:]\s*"([^"<>]{1,120})"\s*-->"#).unwrap())
+}
+
+/// Última tarefa declarada num texto do agente.
+pub fn scan_tag(text: &str) -> Option<String> {
+    if !text.contains("pilothouse") {
+        return None;
+    }
+    re().captures_iter(text).last().map(|c| c[1].trim().to_string()).filter(|t| !t.is_empty() && t != "ID e nome curto")
+}
+
+pub fn tag_to_task(tag: &str, s: &Settings) -> TaskRef {
+    if tag.eq_ignore_ascii_case("geral") {
+        return TaskRef { id: "geral".into(), source: "agent".into(), label: "geral".into(), url: None };
+    }
+    match crate::taskdetect::detect(&[Some(tag)], s) {
+        Some(t) => TaskRef { id: t.id, source: "agent".into(), label: tag.to_string(), url: t.url },
+        None => TaskRef { id: slugify(tag), source: "agent".into(), label: tag.to_string(), url: None },
+    }
+}
+
+/// Arquivos de instruções globais dos agentes com login nesta máquina.
+pub fn targets() -> Vec<(String, PathBuf)> {
+    let mut v: Vec<(String, PathBuf)> = claude_profiles()
+        .into_iter()
+        .map(|(n, d)| (if n == "principal" { "Claude Code".to_string() } else { format!("Claude Code · {n}") }, d.join("CLAUDE.md")))
+        .collect();
+    let cx = codex_dir();
+    if cx.join("auth.json").exists() {
+        v.push(("Codex".into(), cx.join("AGENTS.md")));
+    }
+    let gd = gemini_dir();
+    if gd.join("oauth_creds.json").exists() || gd.join("google_accounts.json").exists() {
+        v.push(("Gemini".into(), gd.join("GEMINI.md")));
+    }
+    v
+}
+
+fn strip(content: &str) -> String {
+    match (content.find(BEGIN), content.find(END)) {
+        (Some(a), Some(b)) if b > a => {
+            let mut out = content[..a].trim_end().to_string();
+            let rest = content[b + END.len()..].trim_start();
+            if !rest.is_empty() {
+                out.push_str("\n\n");
+                out.push_str(rest);
+            }
+            out
+        }
+        _ => content.to_string(),
+    }
+}
+
+/// Grava (ou remove) o bloco em cada arquivo; só escreve quando muda. Devolve [(agente, caminho, ativo)].
+pub fn apply(s: &Settings) -> Vec<(String, String, bool)> {
+    let mut out = vec![];
+    for (who, path) in targets() {
+        let cur = std::fs::read_to_string(&path).unwrap_or_default();
+        let base = strip(&cur);
+        let next = if s.system_rule_enabled && !s.system_rule.trim().is_empty() {
+            let sep = if base.trim().is_empty() { "" } else { "\n\n" };
+            format!("{}{sep}{BEGIN}\n{}\n{END}\n", base.trim_end(), s.system_rule.trim())
+        } else {
+            base.clone()
+        };
+        if next != cur && (path.exists() || s.system_rule_enabled) {
+            if let Some(p) = path.parent() {
+                let _ = std::fs::create_dir_all(p);
+            }
+            let _ = std::fs::write(&path, &next);
+        }
+        out.push((who, path_str(&path), s.system_rule_enabled));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn scans_and_strips() {
+        assert_eq!(scan_tag("ok\n<!-- pilothouse: tarefa=\"AB#12 Login\" -->\nfeito").as_deref(), Some("AB#12 Login"));
+        assert_eq!(scan_tag("<!-- pilothouse: tarefa=\"ID e nome curto\" -->"), None);
+        let doc = format!("# meu\n\n{BEGIN}\nx\n{END}\n\nfim");
+        assert_eq!(strip(&doc), "# meu\n\nfim");
+        let t = tag_to_task("AB#48213 Ajustar login", &Settings::default());
+        assert_eq!(t.id, "48213");
+        assert_eq!(tag_to_task("Geral", &Settings::default()).id, "geral");
+    }
+}

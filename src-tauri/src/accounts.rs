@@ -62,6 +62,43 @@ pub fn detect() -> Vec<Account> {
     let g_on = gactive.is_some() || gd.join("oauth_creds.json").exists() || gset["selectedAuthType"].is_string() || gset["security"]["auth"]["selectedType"].is_string();
     out.push(acc("google", if anti { "Gemini CLI / Antigravity" } else { "Gemini CLI" }, g_on, gactive, if g_on { gdetail } else { "sem login".into() }, "~/.gemini"));
 
+    // outras IAs: só aparecem se houver sinal de uso nesta máquina
+    let lad = local_appdata();
+    let ad = appdata();
+    let h = home();
+    let copilot = [lad.join("github-copilot"), h.join(".config").join("github-copilot")]
+        .iter()
+        .flat_map(|d| [d.join("apps.json"), d.join("hosts.json")])
+        .find_map(|f| read_json(&f));
+    let cp_user = copilot.as_ref().and_then(|v| v.as_object()?.values().find_map(|x| x["user"].as_str().map(String::from)));
+    out.push(acc("github", "GitHub Copilot", copilot.is_some(), cp_user, "login do Copilot (VS Code / CLI)".into(), "%LOCALAPPDATA%/github-copilot"));
+    let cursor = ad.join("Cursor").join("User").exists();
+    out.push(acc("cursor", "Cursor", cursor, None, "editor instalado".into(), "%APPDATA%/Cursor"));
+    let windsurf = ad.join("Windsurf").join("User").exists() || h.join(".codeium").join("windsurf").exists();
+    out.push(acc("codeium", "Windsurf", windsurf, None, "editor instalado".into(), "%APPDATA%/Windsurf"));
+    let oc = read_json(&h.join(".local").join("share").join("opencode").join("auth.json"));
+    out.push(acc("other", "OpenCode", oc.is_some(), None, oc.as_ref().and_then(|v| v.as_object()).map(|o| format!("provedores: {}", o.keys().cloned().collect::<Vec<_>>().join(", "))).unwrap_or_default(), "~/.local/share/opencode"));
+    let aider = h.join(".aider.conf.yml").exists() || h.join(".aider.input.history").exists();
+    out.push(acc("other", "Aider", aider, None, "configurado".into(), "~/.aider.conf.yml"));
+    let ollama_models = ls(&h.join(".ollama").join("models").join("manifests").join("registry.ollama.ai").join("library"));
+    let ollama = h.join(".ollama").exists() || lad.join("Programs").join("Ollama").exists();
+    out.push(acc("local", "Ollama", ollama, None, if ollama_models.is_empty() { "instalado".into() } else { format!("{} modelos locais: {}", ollama_models.len(), ollama_models.iter().take(4).map(|e| e.name.clone()).collect::<Vec<_>>().join(", ")) }, "~/.ollama"));
+    let lms = h.join(".lmstudio").exists() || h.join(".cache").join("lm-studio").exists();
+    out.push(acc("local", "LM Studio", lms, None, "modelos locais".into(), "~/.lmstudio"));
+
+    // chaves conectadas manualmente no app
+    for k in crate::store::key_status().into_iter().filter(|k| k.set) {
+        let prov = match k.id.as_str() {
+            "anthropic" => "anthropic",
+            "openai" => "openai",
+            "google" => "google",
+            "ado" | "azure" => "microsoft",
+            _ => "other",
+        };
+        let how = if k.from_env { "chave de API (variável de ambiente)" } else { "chave de API conectada no app (criptografada)" };
+        out.push(acc(prov, &k.label, true, k.hint.clone(), how.into(), if k.from_env { "ambiente" } else { "manual" }));
+    }
+
     if let Some(org) = detect_ado_org() {
         out.push(acc("microsoft", "Azure DevOps (MCP)", true, Some(org), "servidor MCP configurado no Claude Code".into(), "~/.claude.json"));
     }

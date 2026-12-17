@@ -12,6 +12,7 @@ mod routines;
 mod sessions;
 mod store;
 mod studio;
+mod sysrule;
 mod taskdetect;
 mod transcripts;
 mod types;
@@ -87,6 +88,9 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
                     let app = app.clone();
                     let _ = app.clone().run_on_main_thread(move || hud::sync(&app));
                 }
+            }
+            if before.system_rule != after.system_rule || before.system_rule_enabled != after.system_rule_enabled {
+                sysrule::apply(&after);
             }
             if before.theme != after.theme {
                 emit("theme", after.theme.clone());
@@ -180,6 +184,8 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             let dir = a["profile"].as_str().and_then(|p| util::claude_profiles().into_iter().find(|(n, _)| n == p && n != "principal")).map(|(_, d)| d);
             ok(agent::open_terminal(&s(&a, "cwd"), a["withClaude"].as_bool().unwrap_or(false), dir.as_deref())?)
         }
+        "sysrule:status" => ok(sysrule::apply(&store::settings()).into_iter().map(|(who, path, on)| json!({ "agent": who, "path": path, "active": on })).collect::<Vec<_>>()),
+        "sysrule:default" => ok(sysrule::DEFAULT),
         "accounts:addClaude" => {
             // novo perfil do Claude Code: ~/.claude-<nome>, e um terminal com CLAUDE_CONFIG_DIR para fazer /login
             let name = util::slugify(&s(&a, "name"));
@@ -189,6 +195,7 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             let dir = util::home().join(format!(".claude-{name}"));
             std::fs::create_dir_all(dir.join("projects")).map_err(|e| e.to_string())?;
             agent::open_terminal(&util::path_str(&util::home()), true, Some(&dir))?;
+            sysrule::apply(&store::settings());
             ok(util::path_str(&dir))
         }
 
@@ -339,6 +346,9 @@ pub fn run() {
                 });
             }
 
+            std::thread::spawn(|| {
+                sysrule::apply(&store::settings());
+            });
             let h3 = handle.clone();
             sessions::start(
                 |snap| {

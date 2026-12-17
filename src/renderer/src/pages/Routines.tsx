@@ -47,15 +47,12 @@ export function RoutinesPage() {
                 <div className="eyebrow">Automação</div>
                 <div className="h2" style={{ marginTop: 4 }}>Rotinas</div>
               </div>
-              <button className="btn primary sm" onClick={() => setSel(blank())}>
+              <button className="btn primary sm" data-tour="rt-new" onClick={() => setSel(blank())}>
                 <Plus size={12} /> nova
               </button>
             </div>
-            <div className="muted" style={{ fontSize: 12 }}>
-              Prompts agendados que rodam o Claude Code em modo headless no repo escolhido e te avisam quando terminam.
-            </div>
           </div>
-          <div className="left-list">
+          <div className="left-list" data-tour="rt-list">
             {(list.data ?? []).length === 0 && (
               <div style={{ padding: 12 }}>
                 <div className="eyebrow" style={{ marginBottom: 8 }}>Comece por um modelo</div>
@@ -90,12 +87,32 @@ export function RoutinesPage() {
         <div className="right">
           {!sel ? (
             <div className="col gap12" style={{ maxWidth: 620 }}>
-              <div className="eyebrow">Rotinas</div>
-              <h2 className="h1" style={{ fontSize: 24 }}>Agentes que trabalham sozinhos</h2>
-              <p className="muted">
-                Cada rotina executa <span className="mono">claude -p</span> no repositório escolhido, com o modo de permissão definido em Configurações. O resultado fica salvo aqui e você recebe uma notificação do Windows. Rotinas aparecem também na visão de Agentes enquanto rodam.
-              </p>
-              <Empty>Selecione uma rotina ou crie uma nova.</Empty>
+              <div className="eyebrow">rotinas</div>
+              <h2 className="h1" style={{ fontSize: 26 }}>Agentes que trabalham sozinhos</h2>
+              <p className="muted">Uma rotina é um prompt que um agente executa sozinho, num repositório, quando você quiser.</p>
+              <div className="col gap8">
+                {[
+                  ['01', 'Escreva o que fazer', 'Ex.: “revise os PRs abertos e resuma os riscos”.'],
+                  ['02', 'Escolha onde e quando', 'Um repositório; manual, a cada N minutos ou todo dia num horário.'],
+                  ['03', 'Receba o resultado', 'Uma notificação do Windows quando termina; a saída fica salva aqui.']
+                ].map(([n, t, d]) => (
+                  <div key={n} className="row" style={{ alignItems: 'baseline' }}>
+                    <span className="mono muted" style={{ width: 28 }}>{n}</span>
+                    <b style={{ width: 190 }}>{t}</b>
+                    <span className="muted" style={{ fontSize: 13 }}>{d}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="eyebrow" style={{ marginTop: 8 }}>comece por um modelo</div>
+              <div className="card">
+                {TEMPLATES.map((t) => (
+                  <div key={t.name} className="list-row" onClick={() => setSel(blank(t))}>
+                    <Repeat size={13} />
+                    <span className="grow">{t.name}</span>
+                    <span className="muted" style={{ fontSize: 11 }}>{describe(t.schedule)}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             <div className="col gap12">

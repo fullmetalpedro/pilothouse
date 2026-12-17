@@ -1,126 +1,199 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useApp, type Page } from '../store'
 
 interface Step {
-  target?: string // seletor [data-tour=…]; sem alvo = cartão centralizado
+  target?: string // [data-tour=…]; sem alvo = cartão no centro
   page?: Page
   eyebrow: string
   title: string
   body: string
 }
 
-const STEPS: Step[] = [
+/** Tour geral: o dia a dia, em um minuto. */
+const MAIN: Step[] = [
   {
     eyebrow: 'bem-vindo',
-    title: 'Um painel para todos os seus agentes',
-    body: 'O Pilothouse lê as sessões do Claude Code e do Codex desta máquina e mostra, ao vivo, o que cada agente está fazendo — em qual repo, em qual tarefa e com quais skills e regras. Um minuto de tour, ou pule e comece a trabalhar.'
+    title: 'Um painel para todos os seus agentes de IA',
+    body: 'O Pilothouse encontra sozinho as IAs que você usa nesta máquina e mostra, ao vivo, o que cada agente está fazendo: em qual repositório, em qual tarefa e com quais skills e regras. Um minuto de tour, ou pule e comece a trabalhar.'
+  },
+  {
+    target: 'side-tree',
+    page: 'agents',
+    eyebrow: '1 · organização',
+    title: 'Repositório → tarefa → sessão',
+    body: 'Cada repositório guarda as tarefas, e cada tarefa as sessões que trabalharam nela. O que não pertence a um repositório nem a uma tarefa vai para Geral. Quem diz a tarefa é o próprio agente, seguindo a regra do sistema.'
   },
   {
     target: 'overview',
     page: 'agents',
-    eyebrow: '1 · visão geral',
-    title: 'Sessões agrupadas sozinhas',
-    body: 'Cada repositório vira um grupo, e a tarefa é detectada pela branch ou pelo prompt (AB#123, feature/12345, PROJ-42). Ponto verde: agente trabalhando agora. Âmbar: ele está esperando você.'
+    eyebrow: '2 · visão geral',
+    title: 'Tudo o que está rodando',
+    body: 'Ponto verde: o agente está trabalhando agora. Âmbar: ele está esperando você. Os cards mostram a última ação e o que foi carregado: ✦ skill, § regra, ⌁ MCP, ◇ subagente.'
   },
   {
     target: 'agent-card',
     page: 'agents',
-    eyebrow: '2 · uma sessão',
+    eyebrow: '3 · uma sessão',
     title: 'Abra para ver a linha do tempo',
-    body: 'O card mostra a última ação e o que foi carregado: ✦ skill, § regra/CLAUDE.md, ⌁ MCP, ◇ subagente. Clique para ver tudo em ordem, retomar no terminal ou transformar em tarefa.'
+    body: 'Clique num card para ver cada passo em ordem, retomar a sessão no terminal ou transformá-la em tarefa.'
   },
   {
     target: 'acts',
     page: 'agents',
-    eyebrow: '3 · indicador ao vivo',
+    eyebrow: '4 · indicador ao vivo',
     title: 'Saiba na hora o que foi ativado',
-    body: 'Quando um agente chama uma skill, carrega uma regra ou usa um MCP, um aviso discreto aparece aqui. Se você estiver em outro app (no Claude Desktop, por exemplo), ele aparece num canto da tela, sem roubar o foco.'
-  },
-  {
-    target: 'nav-tasks',
-    eyebrow: '4 · o dia a dia',
-    title: 'Pegue um card e comece',
-    body: 'Em Tarefas ficam seus itens do Azure DevOps e as tarefas internas. Um clique manda o card para um agente; as sessões entram sozinhas na tarefa certa.'
+    body: 'Quando um agente chama uma skill, carrega uma regra ou usa um MCP, um aviso discreto aparece aqui, logo acima da caixa de texto. Se você estiver em outro app, ele aparece num canto da tela, sem roubar o foco.'
   },
   {
     target: 'composer',
-    eyebrow: '5 · barra de digitação',
+    page: 'agents',
+    eyebrow: '5 · caixa de texto',
     title: 'Pergunte, dispare ou anote',
-    body: 'Ctrl+K de qualquer lugar. Modo Agente inicia uma sessão do Claude Code no repo escolhido; Perguntar usa o contexto dos seus agentes; Nota vai para a memória. O microfone transcreve sua voz.'
+    body: 'Ctrl+K de qualquer lugar. Agente inicia uma sessão no repositório escolhido; Perguntar responde com o contexto dos seus agentes; Nota vai para a memória; Tarefa cria um card. O microfone transcreve sua voz.'
+  },
+  {
+    target: 'nav-tasks',
+    eyebrow: '6 · o dia a dia',
+    title: 'Pegue um card e comece',
+    body: 'Em Tarefas ficam seus cards (Azure DevOps, Jira ou internos). Um clique manda o card para um agente, e a sessão já nasce dentro da tarefa.'
   },
   {
     target: 'nav-library',
-    eyebrow: '6 · skills e regras',
+    eyebrow: '7 · contexto',
     title: 'Ensine seus agentes',
-    body: 'Crie skills e regras aqui mesmo. As regras ficam guardadas no app e são publicadas nos repos que você escolher; dá para ver quantas vezes cada uma foi usada.'
+    body: 'Skills, regras, memória e rotinas ficam aqui. Cada seção tem um tour curto na primeira vez que você entra nela.'
   },
   {
     eyebrow: 'pronto',
     title: 'É isso.',
-    body: 'Ctrl+B esconde a barra lateral (ela volta com o mouse na borda). Encoste no topo para minimizar ou fechar. O tour fica em Configurações, se quiser rever.'
+    body: 'Ctrl+B esconde a barra lateral (ela volta com o mouse na borda). Encoste no topo da janela para minimizar ou fechar. Este tour fica em Configurações, se quiser rever.'
   }
 ]
 
+/** Tours curtos por página, na primeira visita. */
+const PAGES: Partial<Record<Page, Step[]>> = {
+  tasks: [
+    { target: 'tasks-board', eyebrow: 'tarefas', title: 'Seu quadro', body: 'A fazer, fazendo, feito. Arraste os cards entre as colunas. Cada card mostra as sessões de agente que trabalharam nele.' },
+    { target: 'tasks-new', eyebrow: 'tarefas', title: 'Crie ou importe', body: 'Crie um card interno, ou vincule a um item do Azure DevOps ou do Jira colando o id ou o link.' },
+    { target: 'tasks-ado', eyebrow: 'tarefas', title: 'Seus itens do Azure DevOps', body: 'Seus itens abertos e a sprint atual. Daqui dá para mudar o estado, importar para o quadro ou mandar direto para um agente.' }
+  ],
+  library: [
+    { target: 'lib-tabs', eyebrow: 'skills & regras', title: 'Três coisas, três abas', body: 'Skills são habilidades que o agente chama quando precisa. Regras são instruções que ele lê sempre. Ferramentas são MCPs, hooks, subagentes e comandos.' },
+    { target: 'lib-new', eyebrow: 'skills & regras', title: 'Crie aqui mesmo', body: 'Escreva o nome, quando usar e as instruções. Escolha se vale para todos os projetos ou só para um repositório.' },
+    { target: 'lib-list', eyebrow: 'skills & regras', title: 'O que já existe', body: 'Tudo o que os seus agentes têm instalado, com quantas vezes cada skill foi usada. Clique para ler ou editar.' }
+  ],
+  memory: [
+    { target: 'mem-list', eyebrow: 'memória', title: 'O que suas IAs lembram', body: 'Cada agente guarda memórias em arquivos: preferências, decisões, contexto de projeto. Aqui elas ficam juntas, agrupadas por onde vivem.' },
+    { target: 'mem-filter', eyebrow: 'memória', title: 'Busque e filtre', body: 'Procure por palavra ou escolha de onde ver: suas notas, um agente específico ou as instruções globais.' },
+    { target: 'mem-new', eyebrow: 'memória', title: 'Anote algo', body: 'Notas e ditados viram memória do Pilothouse, que você pode exportar para um projeto. Apagar manda o arquivo para a Lixeira.' }
+  ],
+  routines: [
+    { target: 'rt-new', eyebrow: 'rotinas', title: 'Agentes que trabalham sozinhos', body: 'Uma rotina é um prompt que roda num repositório, de tempos em tempos ou quando você mandar. Comece por um modelo.' },
+    { target: 'rt-list', eyebrow: 'rotinas', title: 'Acompanhe', body: 'Aqui ficam as rotinas, quando rodaram e se deu erro. Você recebe uma notificação do Windows quando cada execução termina.' }
+  ],
+  transcripts: [
+    { target: 'tr-head', eyebrow: 'transcrições', title: 'Sua voz vira memória', body: 'Ditados do Wispr Flow, de uma pasta sua e do microfone da caixa de texto entram aqui, agrupados por dia e ligados ao repositório e à tarefa que você mencionou.' },
+    { target: 'tr-list', eyebrow: 'transcrições', title: 'Mande o que importa', body: 'Busque, filtre por origem e envie um ditado para a memória com um clique.' }
+  ],
+  connections: [
+    { target: 'cx-accounts', eyebrow: 'conexões', title: 'Contas encontradas', body: 'As IAs com login nesta máquina aparecem sozinhas. As que não foram encontradas ficam numa linha discreta.' },
+    { target: 'cx-manual', eyebrow: 'conexões', title: 'Conecte o que faltar', body: 'Adicione outra conta de um agente ou conecte qualquer serviço por chave de API. As chaves ficam criptografadas.' },
+    { target: 'cx-remote', eyebrow: 'conexões', title: 'Seus agentes no celular', body: 'Ligue o servidor, leia o QR code e acompanhe as sessões pelo telefone.' }
+  ],
+  settings: [{ target: 'st-rule', eyebrow: 'configurações', title: 'Regra do sistema', body: 'É assim que os agentes dizem em qual tarefa estão. O texto vai para as instruções globais de cada agente; edite à vontade ou desligue.' }]
+}
+
 export function Tour() {
-  const { tour, setTour, setSettings, go } = useApp()
+  const { tour, setTour, setSettings, settings, go, page } = useApp()
   const [i, setI] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)
-  const step = STEPS[i]
+  const steps = tour === 'main' ? MAIN : tour ? PAGES[tour as Page] ?? [] : []
+  const step = steps[Math.min(i, steps.length - 1)]
+  const last = useRef('')
+
+  // primeira visita a uma página com tour próprio (depois do tour geral)
+  useEffect(() => {
+    if (!settings?.tourDone || tour || !PAGES[page] || settings.toursSeen?.includes(page)) return
+    const t = setTimeout(() => setTour(page), 450)
+    return () => clearTimeout(t)
+  }, [page, settings?.tourDone, settings?.toursSeen, tour]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => {
-    setTour(false)
+    const which = tour
+    setTour(null)
     setI(0)
-    void setSettings({ tourDone: true })
+    setRect(null)
+    last.current = ''
+    document.body.dataset.tourStep = ''
+    if (which === 'main') void setSettings({ tourDone: true })
+    else if (which) void setSettings({ toursSeen: [...new Set([...(settings?.toursSeen ?? []), which])] })
   }
 
   useEffect(() => {
-    if (tour && step.page) go(step.page)
-    document.body.dataset.tourStep = tour ? step.target ?? '' : ''
+    if (!tour || !step) return
+    if (step.page) go(step.page)
+    document.body.dataset.tourStep = step.target ?? ''
+    // traz o alvo para a tela depois da troca de página
+    const t = setTimeout(() => document.querySelector(`[data-tour="${step.target}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 240)
+    return () => clearTimeout(t)
   }, [tour, i]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useLayoutEffect(() => {
-    if (!tour) return
-    const measure = () => {
+  // mede o alvo a cada quadro enquanto o tour está aberto: acompanha fades, rolagem e redimensionamento
+  useEffect(() => {
+    if (!tour || !step) return
+    let raf = 0
+    const tick = () => {
       const el = step.target ? document.querySelector(`[data-tour="${step.target}"]`) : null
       const r = el?.getBoundingClientRect()
-      setRect(r && r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 1 ? r : null)
+      const ok = !!r && r.width > 2 && r.height > 2 && r.right > 0 && r.left < window.innerWidth
+      const key = ok ? `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}` : 'none'
+      if (key !== last.current) {
+        last.current = key
+        setRect(ok ? r : null)
+      }
+      raf = requestAnimationFrame(tick)
     }
-    measure()
-    const t = setTimeout(measure, 260) // depois da troca de página
-    window.addEventListener('resize', measure)
-    return () => {
-      clearTimeout(t)
-      window.removeEventListener('resize', measure)
-    }
-  }, [tour, i, step.target])
+    tick()
+    return () => cancelAnimationFrame(raf)
+  }, [tour, i, step?.target]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!tour) return
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close()
-      else if (e.key === 'ArrowRight' || e.key === 'Enter') setI((x) => Math.min(STEPS.length - 1, x + 1))
+      else if (e.key === 'ArrowRight' || e.key === 'Enter') setI((x) => Math.min(steps.length - 1, x + 1))
       else if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1))
+      else return
+      e.preventDefault()
+      e.stopPropagation()
     }
     window.addEventListener('keydown', k, true)
     return () => window.removeEventListener('keydown', k, true)
   }) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!tour) return null
+  if (!tour || !step) return null
   const pad = 6
-  const hole = rect ? { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 } : null
-  // cartão: à direita do alvo se couber, senão abaixo/acima; sem alvo, no centro
+  const W = window.innerWidth
+  const H = window.innerHeight
+  const hole = rect ? { left: Math.max(4, rect.left - pad), top: Math.max(4, rect.top - pad), width: Math.min(rect.width + pad * 2, W - 8), height: Math.min(rect.height + pad * 2, H - 8) } : null
+  const PW = 340
+  const PH = 240
+  const clampX = (x: number) => Math.min(Math.max(12, x), W - PW - 12)
+  const clampY = (y: number) => Math.min(Math.max(12, y), H - PH - 12)
   let pos: { left: number; top: number }
-  if (!hole) pos = { left: window.innerWidth / 2 - 170, top: window.innerHeight / 2 - 120 }
-  else if (hole.left + hole.width + 360 < window.innerWidth) pos = { left: hole.left + hole.width + 14, top: Math.min(Math.max(12, hole.top), window.innerHeight - 260) }
-  else if (hole.top > 280) pos = { left: Math.min(Math.max(12, hole.left), window.innerWidth - 352), top: hole.top - 250 }
-  else pos = { left: Math.min(Math.max(12, hole.left), window.innerWidth - 352), top: Math.min(hole.top + hole.height + 14, window.innerHeight - 260) }
-  const last = i === STEPS.length - 1
+  if (!hole) pos = { left: W / 2 - PW / 2, top: H / 2 - PH / 2 }
+  else if (hole.left + hole.width + PW + 28 < W) pos = { left: hole.left + hole.width + 14, top: clampY(hole.top) }
+  else if (hole.top > PH + 28) pos = { left: clampX(hole.left + hole.width / 2 - PW / 2), top: hole.top - PH - 14 }
+  else if (hole.left - PW - 28 > 0) pos = { left: hole.left - PW - 14, top: clampY(hole.top) }
+  else pos = { left: clampX(hole.left + hole.width / 2 - PW / 2), top: clampY(hole.top + hole.height + 14) }
+  const isLast = i === steps.length - 1
+  const solo = steps.length === 1
 
   return (
     <>
-      <div className="tour-block" />
-      <div className="tour-hole" style={hole ?? { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 }} />
+      <div className="tour-block" onClick={(e) => e.stopPropagation()} />
+      <div className="tour-hole" style={hole ?? { left: W / 2, top: H / 2, width: 0, height: 0 }} />
       <div className="tour-pop" style={pos}>
         <div className="row">
           <span className="eyebrow grow">{step.eyebrow}</span>
@@ -132,21 +205,24 @@ export function Tour() {
         <p>{step.body}</p>
         <div className="row">
           <div className="tour-dots grow">
-            {STEPS.map((_, j) => (
-              <i key={j} className={j === i ? 'on' : ''} />
-            ))}
+            {!solo &&
+              steps.map((_, j) => (
+                <i key={j} className={j === i ? 'on' : ''} />
+              ))}
           </div>
           {i === 0 ? (
-            <button className="btn sm ghost" onClick={close}>
-              pular
-            </button>
+            !solo && (
+              <button className="btn sm ghost" onClick={close}>
+                pular
+              </button>
+            )
           ) : (
             <button className="btn sm ghost" onClick={() => setI(i - 1)}>
               voltar
             </button>
           )}
-          <button className="btn sm primary" onClick={() => (last ? close() : setI(i + 1))}>
-            {i === 0 ? 'começar' : last ? 'começar a trabalhar' : 'próximo'}
+          <button className="btn sm primary" onClick={() => (isLast ? close() : setI(i + 1))}>
+            {isLast ? (tour === 'main' ? 'começar a trabalhar' : 'entendi') : i === 0 && tour === 'main' ? 'começar' : 'próximo'}
           </button>
         </div>
       </div>

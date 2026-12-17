@@ -7,7 +7,7 @@ import { PageHead, Switch } from '../components/ui'
 import { ago, AGENT_LABEL } from '../util'
 import type { Account, ApiKeyStatus, RemoteStatus, Catalog } from '@shared/types'
 
-const PROVIDER: Record<Account['provider'], string> = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', microsoft: 'Microsoft' }
+const PROVIDER: Record<string, string> = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', microsoft: 'Microsoft', github: 'GitHub', cursor: 'Cursor', codeium: 'Codeium', local: 'local', other: '' }
 
 function Qr({ text }: { text: string }) {
   const svg = useMemo(() => {
@@ -91,25 +91,13 @@ export function ConnectionsPage() {
       </PageHead>
 
       {/* contas: só o que foi achado; o resto vira uma linha */}
-      <div className="h2 row" style={{ marginBottom: 10 }}>
+      <div className="h2 row" style={{ marginBottom: 4 }}>
         <UserCheck size={16} /> <span className="grow">Contas</span>
-        {addName === null ? (
-          <button className="btn sm" onClick={() => setAddName('')} title="Cria um perfil separado do Claude Code (CLAUDE_CONFIG_DIR) e abre um terminal para você fazer /login">
-            <Plus size={12} /> conta Claude Code
-          </button>
-        ) : (
-          <span className="row gap4">
-            <input className="input" autoFocus style={{ width: 160, height: 26 }} placeholder="nome (ex.: trabalho)" value={addName} onChange={(e) => setAddName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addClaude()} />
-            <button className="btn sm primary" disabled={!addName.trim()} onClick={addClaude}>
-              criar e fazer login
-            </button>
-            <button className="btn sm ghost icon" onClick={() => setAddName(null)}>
-              <X size={12} />
-            </button>
-          </span>
-        )}
       </div>
-      <div className="grid3" style={{ marginBottom: 8 }}>
+      <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>
+        Encontradas sozinhas: logins de agentes e editores de IA, modelos locais e chaves no ambiente.
+      </div>
+      <div className="grid3" style={{ marginBottom: 8 }} data-tour="cx-accounts">
         {found.map((a) => (
           <div key={a.provider + a.product} className="card pad col gap4">
             <div className="row">
@@ -132,12 +120,28 @@ export function ConnectionsPage() {
       )}
       {missing.length === 0 && <div style={{ marginBottom: 26 }} />}
 
-      {/* chaves */}
+      {/* conectar manualmente */}
+      <div data-tour="cx-manual">
       <div className="h2 row" style={{ marginBottom: 4 }}>
-        <KeyRound size={16} /> Chaves de API
+        <KeyRound size={16} /> <span className="grow">Conectar manualmente</span>
+        {addName === null ? (
+          <button className="btn sm" onClick={() => setAddName('')} title="Cria um perfil separado do Claude Code (CLAUDE_CONFIG_DIR) e abre um terminal para você fazer /login">
+            <Plus size={12} /> conta Claude Code
+          </button>
+        ) : (
+          <span className="row gap4">
+            <input className="input" autoFocus style={{ width: 160, height: 26 }} placeholder="nome (ex.: trabalho)" value={addName} onChange={(e) => setAddName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addClaude()} />
+            <button className="btn sm primary" disabled={!addName.trim()} onClick={addClaude}>
+              criar e fazer login
+            </button>
+            <button className="btn sm ghost icon" onClick={() => setAddName(null)}>
+              <X size={12} />
+            </button>
+          </span>
+        )}
       </div>
-      <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
-        Guardadas criptografadas com DPAPI do Windows (só seu usuário consegue ler). Variáveis de ambiente também são usadas automaticamente.
+      <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>
+        Para o que não foi encontrado sozinho: outra conta do Claude Code, ou qualquer serviço por chave de API. As chaves ficam criptografadas com o DPAPI do Windows (só o seu usuário lê).
       </div>
       <div className="card" style={{ marginBottom: 26 }}>
         {(keys.data ?? []).map((k) => (
@@ -153,7 +157,8 @@ export function ConnectionsPage() {
                     keys.setData(await call<ApiKeyStatus[]>('keys:set', { id: k.id, value: keyVal }))
                     setEditKey(null)
                     setKeyVal('')
-                    toast('Chave salva')
+                    toast('Conectado')
+                    void accounts.reload()
                   }}
                 >
                   salvar
@@ -167,7 +172,10 @@ export function ConnectionsPage() {
                 <span className="mono muted grow" style={{ fontSize: 12 }}>
                   {k.set ? (k.hint ?? '••••') + (k.fromEnv ? '  (variável de ambiente)' : '') : '—'}
                 </span>
-                <button className="btn sm" onClick={() => setEditKey(k.id)}>
+                <button className="btn sm" onClick={() => {
+                  // ao conectar, recarrega as contas para a chave aparecer lá em cima
+                  setEditKey(k.id)
+                }}>
                   {k.set ? 'trocar' : 'adicionar'}
                 </button>
                 {k.set && !k.fromEnv && (
@@ -180,9 +188,10 @@ export function ConnectionsPage() {
           </div>
         ))}
       </div>
+      </div>
 
       {/* celular */}
-      <div className="h2 row" style={{ marginBottom: 4 }}>
+      <div className="h2 row" style={{ marginBottom: 4 }} data-tour="cx-remote">
         <Smartphone size={16} /> Celular e widget
       </div>
       <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>

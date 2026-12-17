@@ -34,6 +34,49 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
   )
 }
 
+function SystemRule() {
+  const { settings, setSettings, toast } = useApp()
+  const [text, setText] = useState(settings?.systemRule ?? '')
+  const [targets, setTargets] = useState<{ agent: string; path: string; active: boolean }[]>([])
+  const reload = () => void call<typeof targets>('sysrule:status').then(setTargets).catch(() => {})
+  useEffect(reload, [settings?.systemRuleEnabled, settings?.systemRule])
+  if (!settings) return null
+  const dirty = text !== settings.systemRule
+  return (
+    <>
+      <div className="row">
+        <Switch on={settings.systemRuleEnabled} onChange={(v) => void setSettings({ systemRuleEnabled: v })} />
+        <span className="grow">{settings.systemRuleEnabled ? 'ativa nos agentes abaixo' : 'desligada (o bloco é removido dos arquivos)'}</span>
+        <button className="btn sm ghost" onClick={async () => setText(await call<string>('sysrule:default'))}>
+          restaurar texto padrão
+        </button>
+        <button
+          className="btn sm primary"
+          disabled={!dirty}
+          onClick={async () => {
+            await setSettings({ systemRule: text })
+            toast('Regra atualizada nos agentes')
+          }}
+        >
+          salvar
+        </button>
+      </div>
+      <textarea className="textarea code" rows={10} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="col gap4">
+        {targets.map((t) => (
+          <div key={t.path} className="row mono" style={{ fontSize: 11.5 }}>
+            <span className={'dot ' + (t.active ? 'live' : '')} />
+            <span style={{ width: 170 }}>{t.agent}</span>
+            <span className="muted ellipsis grow click" title="abrir" onClick={() => void open.path(t.path)}>
+              {t.path}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
 export function SettingsPage() {
   const { settings, setSettings, toast, setTour } = useApp()
   const info = useLoad<{ version: string; dataDir: string }>('app:info')
@@ -51,7 +94,7 @@ export function SettingsPage() {
   return (
     <div className="page" style={{ maxWidth: 980 }}>
       <PageHead eyebrow="Pilothouse" title="Configurações" sub="Tudo fica salvo localmente na pasta de dados do app.">
-        <button className="btn" onClick={() => setTour(true)}>
+        <button className="btn" onClick={() => setTour('main')}>
           <Info size={13} /> rever o tour
         </button>
       </PageHead>
@@ -74,7 +117,13 @@ export function SettingsPage() {
         </div>
       </Section>
 
-      <Section title="Indicador de ativação" sub="Quando um agente chama uma skill, carrega uma regra/CLAUDE.md, usa um MCP ou um subagente, um aviso discreto aparece por alguns segundos. Com o Pilothouse em foco, ele aparece no canto da janela; em qualquer outro app, num canto da tela — sem roubar foco nem cliques.">
+      <div data-tour="st-rule">
+        <Section title="Regra do sistema" sub="Uma instrução que o Pilothouse mantém nas instruções globais de cada agente com login (CLAUDE.md, AGENTS.md, GEMINI.md). Com ela, o próprio agente declara em qual tarefa a sessão está, num comentário que não aparece no chat; é isso que organiza a barra lateral em repositório → tarefa → sessão. Sem a declaração, o app usa os padrões de branch e prompt mais abaixo.">
+          <SystemRule />
+        </Section>
+      </div>
+
+      <Section title="Indicador de ativação" sub="Quando um agente chama uma skill, carrega uma regra/CLAUDE.md, usa um MCP ou um subagente, um aviso discreto aparece por alguns segundos. Com o Pilothouse em foco, ele aparece logo acima da caixa de texto; em qualquer outro app, num canto da tela — sem roubar foco nem cliques.">
         <div className="row gap16 wrap">
           <span className="row">
             <Switch on={s.hudEnabled} onChange={(v) => patch({ hudEnabled: v })} /> mostrar fora do app (sobre outras janelas)
@@ -141,7 +190,7 @@ export function SettingsPage() {
         </div>
       </Section>
 
-      <Section title="Detecção automática de tarefa" sub="Regex aplicada à branch, depois ao título e ao primeiro prompt de cada sessão. O 1º grupo de captura vira o id (work item do DevOps ou chave do Jira).">
+      <Section title="Detecção por padrão (reserva)" sub="Usada só quando o agente não declarou a tarefa. Regex aplicada à branch, depois ao título e ao primeiro prompt de cada sessão. O 1º grupo de captura vira o id (work item do DevOps ou chave do Jira).">
         <div className="col gap8">
           {rules.map((r, i) => {
             const hit = testRule(r.pattern, testText)
@@ -183,7 +232,7 @@ export function SettingsPage() {
         </div>
       </Section>
 
-      <Section title="Azure DevOps" sub="Organização detectada pelo MCP do Claude Code quando disponível. Use um PAT com escopo Work Items (Read & Write) em Conexões → Chaves.">
+      <Section title="Azure DevOps" sub="Organização detectada pelo MCP do Claude Code quando disponível. Use um PAT com escopo Work Items (Read & Write) em Conexões → Conectar manualmente.">
         <div className="grid3">
           <Field label="Organização">
             <input className="input" value={s.ado.org} onChange={(e) => patch({ ado: { ...s.ado, org: e.target.value.trim() } })} placeholder="minha-org" />

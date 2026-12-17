@@ -37,14 +37,14 @@ export function TasksPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Tarefas" title="O que está em andamento" sub="Tarefas internas ligadas a work items do Azure DevOps (ou Jira). Sessões de agentes entram sozinhas na tarefa pelo id detectado na branch/prompt.">
-        <button className="btn primary" onClick={() => setEdit({ status: 'todo', title: '' })}>
+      <PageHead eyebrow="Tarefas" title="O que está em andamento" sub="Seus cards (internos, Azure DevOps ou Jira). As sessões entram sozinhas na tarefa que o agente declarar.">
+        <button className="btn primary" data-tour="tasks-new" onClick={() => setEdit({ status: 'todo', title: '' })}>
           <Plus size={13} /> Nova tarefa
         </button>
       </PageHead>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 440px', gap: 20, alignItems: 'start' }}>
-        <div className="kanban">
+        <div className="kanban" data-tour="tasks-board">
           {COLS.map((c) => {
             const list = (tasks.data ?? []).filter((t) => t.status === c.id)
             return (
@@ -233,7 +233,7 @@ function AdoPanel({ onImport, onAgent, configured, goSettings }: { onImport: (w:
   const states = useMemo(() => [...new Set([...(items ?? []).map((i) => i.state), ...COMMON_STATES])], [items])
 
   return (
-    <div className="card" style={{ position: 'sticky', top: 0 }}>
+    <div className="card" style={{ position: 'sticky', top: 0 }} data-tour="tasks-ado">
       <div className="row" style={{ padding: '14px 14px 10px', borderBottom: '1px solid var(--line)' }}>
         <svg width="16" height="16" viewBox="0 0 24 24">
           <path fill="currentColor" d="M22 5.6v12.2l-5 4.1-7.8-2.8v2.8L4.8 16.2l12.7 1V6.3zm-4.2.6L10.6 1.8v2.9L4 6.6 2 9.2v5.9l2.8 1.1V8.7z" />

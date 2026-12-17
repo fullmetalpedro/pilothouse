@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bot, ListTodo, Brain, BookMarked, Repeat, AudioLines, PlugZap, Settings2, Pin, PinOff, Minus, Square, X, Copy, GitBranch, Search, ChevronDown, ChevronRight } from 'lucide-react'
+import { Bot, ListTodo, Brain, BookMarked, Repeat, AudioLines, PlugZap, Settings2, Pin, PinOff, Minus, Square, X, Copy, GitBranch, Search, ChevronRight } from 'lucide-react'
 import { AppProvider, useApp, type Page } from './store'
 import { win } from './api'
 import { Composer } from './components/Composer'
-import { ActPill, useActivations } from './components/Hud'
+import { isGeneral, byTask } from './util'
+import type { AgentSession } from '@shared/types'
 import { Tour } from './components/Tour'
 import { AgentsPage } from './pages/Agents'
 import { TasksPage } from './pages/Tasks'
@@ -47,6 +48,37 @@ function renderPage(p: Page) {
   }
 }
 
+/** Nó recolhível da árvore (abre e fecha com animação). */
+function TreeNode(p: { id: string; open: boolean; onToggle: () => void; label: string; sub?: string; live?: boolean; count?: number; active?: boolean; onLabel?: () => void; children: ReactNode }) {
+  return (
+    <div className="tree-node">
+      <div className={'repo-item' + (p.active ? ' active' : '')} title={p.id.startsWith('__') ? undefined : p.id}>
+        <span className={'chev click' + (p.open ? ' open' : '')} onClick={p.onToggle}>
+          <ChevronRight size={11} />
+        </span>
+        <span className={'dot ' + (p.live ? 'live' : '')} />
+        <div className="grow click" onClick={p.onLabel ?? p.onToggle} style={{ minWidth: 0 }}>
+          <div className="ellipsis">{p.label}</div>
+          {p.sub && <div className="sub ellipsis">{p.sub}</div>}
+        </div>
+        {p.count ? <span className="sub">{p.count}</span> : null}
+      </div>
+      <div className={'collapse' + (p.open ? ' open' : '')}>
+        <div className="tree-kids">{p.children}</div>
+      </div>
+    </div>
+  )
+}
+
+function SessionLeaf({ s, onOpen }: { s: AgentSession; onOpen: () => void }) {
+  return (
+    <div className="leaf click" onClick={onOpen} title={s.title}>
+      <span className={'dot ' + (s.attention === 'asking' ? 'ask' : s.status === 'live' ? 'live' : '')} />
+      <span className="ellipsis grow">{s.title}</span>
+    </div>
+  )
+}
+
 /** Troca de página com fade: a atual some rápido, a nova entra. */
 function PageHost({ page }: { page: Page }) {
   const [shown, setShown] = useState(page)
@@ -83,7 +115,6 @@ function Shell() {
   const [maxed, setMaxed] = useState(false)
   const [allRepos, setAllRepos] = useState(false)
   const hideT = useRef(0)
-  const acts = useActivations()
 
   // Zen: cromo escondido, revelado por hover nas bordas
   useEffect(() => {
@@ -144,7 +175,53 @@ function Shell() {
   // repos: os ativos na última semana; o resto fica atrás de "mostrar todos"
   const weekAgo = Date.now() - 7 * 86400_000
   const activeRepos = snap.repos.filter((r) => r.liveSessions > 0 || (r.lastActivity && Date.parse(r.lastActivity) > weekAgo) || r.name === repoFilter)
-  const repos = allRepos ? snap.repos : activeRepos
+  const otherRepos = snap.repos.filter((r) => !activeRepos.includes(r))
+  const recent = snap.sessions.filter((x) => Date.parse(x.lastActivity) > weekAgo || x.status !== 'done')
+  const general = recent.filter(isGeneral)
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>(() => JSON.parse(localStorage.getItem('ph.tree') ?? '{}'))
+  const isOpen = (id: string, def: boolean) => openMap[id] ?? def
+  const toggle = (id: string, def: boolean) => {
+    const next = { ...openMap, [id]: !isOpen(id, def) }
+    setOpenMap(next)
+    localStorage.setItem('ph.tree', JSON.stringify(next))
+  }
+  const repoNodes = (list: typeof snap.repos) =>
+    list.map((r) => {
+      const ss = snap.sessions.filter((x) => x.repoName === r.name && !isGeneral(x))
+      const tasks = byTask(ss.slice(0, 24))
+      const def = r.liveSessions > 0
+      return (
+        <TreeNode
+          key={r.path}
+          id={r.path}
+          open={isOpen(r.path, def)}
+          onToggle={() => toggle(r.path, def)}
+          label={r.name}
+          sub={r.branch ?? undefined}
+          live={r.liveSessions > 0}
+          count={ss.length || undefined}
+          active={repoFilter === r.name}
+          onLabel={() => {
+            setRepoFilter(repoFilter === r.name ? null : r.name)
+            go('agents')
+          }}
+        >
+          {ss.length === 0 && <div className="leaf muted">sem sessões</div>}
+          {tasks.map((t) => (
+            <div key={t.key || '_'} className="task-node">
+              {(t.key || tasks.length > 1) && (
+                <div className="task-label ellipsis" title={t.label}>
+                  {t.label}
+                </div>
+              )}
+              {t.sessions.slice(0, 4).map((x) => (
+                <SessionLeaf key={x.id} s={x} onOpen={() => setOpenSession(x.id)} />
+              ))}
+            </div>
+          ))}
+        </TreeNode>
+      )
+    })
 
   let group = ''
   const nav: ReactNode[] = []
@@ -211,32 +288,35 @@ function Shell() {
           </button>
         </div>
         <nav className="nav">{nav}</nav>
-        <div className="side-section click" onClick={() => setAllRepos(!allRepos)} title={allRepos ? 'Mostrar só os ativos na semana' : 'Mostrar todos os repos'}>
-          <GitBranch size={11} /> repos <span className="grow" />
-          <span>{allRepos ? snap.repos.length : `${activeRepos.length}/${snap.repos.length}`}</span>
-          {allRepos ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-        </div>
-        <div className="side-scroll">
-          {repos.map((r) => (
-            <div
-              key={r.path}
-              className={'repo-item' + (repoFilter === r.name ? ' active' : '')}
-              onClick={() => {
-                setRepoFilter(repoFilter === r.name ? null : r.name)
-                go('agents')
-              }}
-              title={r.path}
+        <div className="side-scroll" data-tour="side-tree">
+          {general.length > 0 && (
+            <TreeNode
+              id="__geral"
+              open={isOpen('__geral', false)}
+              onToggle={() => toggle('__geral', false)}
+              label="geral"
+              live={general.some((x) => x.status === 'live')}
+              count={general.length}
             >
-              <span className={'dot ' + (r.liveSessions ? 'live' : '')} />
-              <div className="grow">
-                <div className="ellipsis">{r.name}</div>
-                <div className="sub ellipsis">
-                  {r.branch ?? '—'}
-                  {r.task ? ` · ${r.task.label}` : ''}
-                </div>
+              {general.slice(0, 8).map((x) => (
+                <SessionLeaf key={x.id} s={x} onOpen={() => setOpenSession(x.id)} />
+              ))}
+            </TreeNode>
+          )}
+          {repoNodes(activeRepos)}
+          {otherRepos.length > 0 && (
+            <>
+              <div className="side-section click" onClick={() => setAllRepos(!allRepos)} title={allRepos ? 'Esconder os sem atividade na semana' : 'Mostrar todos os repositórios'}>
+                <span className={'chev' + (allRepos ? ' open' : '')}>
+                  <ChevronRight size={11} />
+                </span>
+                {allRepos ? 'menos' : `mais ${otherRepos.length} repositórios`}
               </div>
-            </div>
-          ))}
+              <div className={'collapse' + (allRepos ? ' open' : '')}>
+                <div>{repoNodes(otherRepos)}</div>
+              </div>
+            </>
+          )}
         </div>
         <div className="side-foot muted">
           <span className={'dot ' + (live ? 'live' : '')} />
@@ -247,12 +327,6 @@ function Shell() {
       <div className="frame">
         <main className="content">
           <PageHost page={page} />
-          <div className="acts" data-tour="acts">
-            {tour && acts.length === 0 && <ActPill demo a={{ key: 'demo', sessionId: '', session: '', repo: 'pilothouse', agent: 'claude-code', kind: 'skill', name: 'code-review', ts: '' }} />}
-            {acts.map((a) => (
-              <ActPill key={a.key} a={a} />
-            ))}
-          </div>
           <Composer />
           {openSession && <SessionDrawer id={openSession} onClose={() => setOpenSession(null)} />}
         </main>

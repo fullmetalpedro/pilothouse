@@ -22,8 +22,9 @@ interface Ctx {
   presetComposer: (p: { text: string; mode?: string; repo?: string }) => void
   /** sessão → instante da última ativação (para o pulso no card) */
   lastAct: Record<string, number>
-  tour: boolean
-  setTour: (v: boolean) => void
+  /** tour aberto: 'main' (geral) ou o id de uma página */
+  tour: string | null
+  setTour: (v: string | null) => void
 }
 
 const C = createContext<Ctx>(null as any)
@@ -42,14 +43,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [composerPreset, setPreset] = useState<Ctx['composerPreset']>(null)
   const tRef = useRef<number>(0)
   const [lastAct, setLastAct] = useState<Record<string, number>>({})
-  const [tour, setTour] = useState(false)
+  const [tour, setTour] = useState<string | null>(null)
 
   useEffect(() => {
     call<Snapshot>('snapshot:get').then((s) => s.generatedAt && setSnap(s))
     call<Settings>('settings:get').then(async (s) => {
       setS(s)
       applyTheme(s.theme ?? 'dark')
-      if (!s.tourDone) setTimeout(() => setTour(true), 900)
+      if (!s.tourDone) setTimeout(() => setTour('main'), 900)
       // detecta a org do Azure DevOps sozinho (MCP do Claude Code) na primeira vez
       if (!s.ado.org) {
         const ado = await call<Settings['ado']>('ado:detect').catch(() => null)

@@ -3,7 +3,7 @@ import { Clock, GitBranch, ExternalLink, Bell } from 'lucide-react'
 import { useApp } from '../store'
 import { open } from '../api'
 import { Dot, Empty, PageHead, Tabs } from '../components/ui'
-import { ago, hhmm, top, KIND_LABEL, AGENT_LABEL } from '../util'
+import { ago, hhmm, top, KIND_LABEL, AGENT_LABEL, isGeneral, byTask } from '../util'
 import { KIND_GLYPH } from '../theme'
 import type { AgentSession } from '@shared/types'
 
@@ -15,7 +15,6 @@ export function AgentsPage() {
   const [range, setRange] = useState<Range>(() => (localStorage.getItem('ph.range') as Range) || '24h')
   const [agent, setAgent] = useState<string>('all')
   const [q, setQ] = useState('')
-  const [hideScratch, setHideScratch] = useState(() => localStorage.getItem('ph.hideScratch') !== '0')
 
   const now = Date.now()
   const inRange = (s: AgentSession) => {
@@ -33,18 +32,17 @@ export function AgentsPage() {
           inRange(s) &&
           (agent === 'all' || s.agent === agent) &&
           (!repoFilter || s.repoName === repoFilter) &&
-          (!hideScratch || s.repoName !== 'scratch') &&
           (!q || (s.title + ' ' + (s.repoName ?? '') + ' ' + (s.branch ?? '') + ' ' + (s.task?.label ?? '') + ' ' + Object.keys(s.skills).join(' ')).toLowerCase().includes(q.toLowerCase()))
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [snap, range, agent, repoFilter, q, hideScratch]
+    [snap, range, agent, repoFilter, q]
   )
 
   // agrupamento automático por repo
   const groups = useMemo(() => {
     const m = new Map<string, AgentSession[]>()
     for (const s of sessions) {
-      const k = s.repoName ?? 'sem repo'
+      const k = isGeneral(s) ? 'geral' : s.repoName!
       m.set(k, [...(m.get(k) ?? []), s])
     }
     return [...m.entries()].sort((a, b) => {
@@ -58,7 +56,6 @@ export function AgentsPage() {
   const asking = snap.sessions.filter((s) => s.attention === 'asking').length
   const today = snap.sessions.filter((s) => now - Date.parse(s.lastActivity) < 86400_000).length
   const agentKinds = [...new Set(snap.sessions.map((s) => s.agent))]
-  const hasScratch = snap.sessions.some((s) => s.repoName === 'scratch')
 
   // feed: só o que importa (prompts, skills, regras, MCP, subagentes, erros) — sem a enxurrada de tools
   const feed = useMemo(() => {
@@ -107,26 +104,13 @@ export function AgentsPage() {
               {a === 'all' ? 'todos' : AGENT_LABEL[a] ?? a}
             </span>
           ))}
-        {hasScratch && (
-          <span
-            className={'chip click' + (hideScratch ? ' on' : '')}
-            title="Sessões abertas sem pasta de projeto"
-            onClick={() => {
-              setHideScratch(!hideScratch)
-              localStorage.setItem('ph.hideScratch', hideScratch ? '0' : '1')
-            }}
-          >
-            ocultar scratch
-          </span>
-        )}
       </div>
 
       <div className="overview">
         <div data-tour="overview">
-          {groups.length === 0 && <Empty>Nenhuma sessão nesse filtro. Rode um agente (Claude Code / Codex) ou use a barra abaixo no modo Agente.</Empty>}
+          {groups.length === 0 && <Empty>Nenhuma sessão nesse filtro. Use qualquer agente de IA neste computador, ou dispare um pela caixa de texto no modo Agente.</Empty>}
           {groups.map(([repo, list], gi) => {
             const r = snap.repos.find((x) => x.name === repo)
-            const tasks = [...new Map(list.filter((s) => s.task).map((s) => [s.task!.id, s.task!])).values()]
             return (
               <section key={repo} className="repo-group">
                 <div className="repo-group-head">
@@ -137,19 +121,19 @@ export function AgentsPage() {
                       <GitBranch size={11} style={{ verticalAlign: -1 }} /> {r.branch}
                     </span>
                   )}
-                  {tasks.map((t) => (
-                    <span key={t.id} className="chip task click" onClick={() => t.url && void open.url(t.url)} title={t.url ?? 'Configure a org do Azure DevOps/Jira para abrir'}>
-                      {t.label}
-                    </span>
-                  ))}
                   <span className="grow" />
                   <span className="muted">{list.length}</span>
                 </div>
-                <div className="agents-grid">
-                  {list.map((s, i) => (
-                    <AgentCard key={s.id} s={s} pulse={(lastAct[s.id] ?? 0) > now - 1500} tour={gi === 0 && i === 0} onOpen={() => setOpenSession(s.id)} />
-                  ))}
-                </div>
+                {(repo === 'geral' ? [{ key: '', label: '', sessions: list }] : byTask(list)).map((t, ti) => (
+                  <div key={t.key || '_'} className="task-group">
+                    {repo !== 'geral' && (t.key || ti > 0) && <div className="task-head">{t.label}</div>}
+                    <div className="agents-grid">
+                      {t.sessions.map((s, i) => (
+                        <AgentCard key={s.id} s={s} pulse={(lastAct[s.id] ?? 0) > now - 1500} tour={gi === 0 && ti === 0 && i === 0} onOpen={() => setOpenSession(s.id)} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </section>
             )
           })}
