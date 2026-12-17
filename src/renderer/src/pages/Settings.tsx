@@ -6,6 +6,7 @@ import { Field, PageHead, Switch } from '../components/ui'
 import { uid } from '../util'
 import type { Settings, TaskRule } from '@shared/types'
 import { IS_MAC, MOD, DICTATE, OS_NAME } from '../os'
+import { t } from '../i18n'
 
 /** Testa regras no navegador. Regex do Rust → JS: (?i) vira flag. */
 function testRule(pattern: string, text: string): string | null {
@@ -47,29 +48,29 @@ function SystemRule() {
     <>
       <div className="row">
         <Switch on={settings.systemRuleEnabled} onChange={(v) => void setSettings({ systemRuleEnabled: v })} />
-        <span className="grow">{settings.systemRuleEnabled ? 'ativa nos agentes abaixo' : 'desligada (o bloco é removido dos arquivos)'}</span>
+        <span className="grow">{settings.systemRuleEnabled ? t('ativa nos agentes abaixo') : t('desligada (o bloco é removido dos arquivos)')}</span>
         <button className="btn sm ghost" onClick={async () => setText(await call<string>('sysrule:default'))}>
-          restaurar texto padrão
+          {t('restaurar texto padrão')}
         </button>
         <button
           className="btn sm primary"
           disabled={!dirty}
           onClick={async () => {
             await setSettings({ systemRule: text })
-            toast('Regra atualizada nos agentes')
+            toast(t('Regra atualizada nos agentes'))
           }}
         >
-          salvar
+          {t('salvar')}
         </button>
       </div>
       <textarea className="textarea code" rows={10} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="col gap4">
-        {targets.map((t) => (
-          <div key={t.path} className="row mono" style={{ fontSize: 11.5 }}>
-            <span className={'dot ' + (t.active ? 'live' : '')} />
-            <span style={{ width: 170 }}>{t.agent}</span>
-            <span className="muted ellipsis grow click" title="abrir" onClick={() => void open.path(t.path)}>
-              {t.path}
+        {targets.map((tg) => (
+          <div key={tg.path} className="row mono" style={{ fontSize: 11.5 }}>
+            <span className={'dot ' + (tg.active ? 'live' : '')} />
+            <span style={{ width: 170 }}>{tg.agent}</span>
+            <span className="muted ellipsis grow click" title={t('abrir')} onClick={() => void open.path(tg.path)}>
+              {tg.path}
             </span>
           </div>
         ))}
@@ -88,58 +89,69 @@ export function SettingsPage() {
   useEffect(() => {
     if (settings) setRules(settings.taskRules)
   }, [settings?.taskRules])
-  if (!settings) return <div className="page muted">carregando…</div>
+  if (!settings) return <div className="page muted">{t('carregando…')}</div>
   const s = settings
   const patch = (p: Partial<Settings>) => void setSettings(p)
+  const liveLabel = t('sessão “ao vivo” se ativa nos últimos {campo}s').split('{campo}')
 
   return (
     <div className="page" style={{ maxWidth: 980 }}>
-      <PageHead eyebrow="Pilothouse" title="Configurações" sub="Tudo fica salvo localmente na pasta de dados do app.">
+      <PageHead eyebrow="Pilothouse" title={t('Configurações')} sub={t('Tudo fica salvo localmente na pasta de dados do app.')}>
         <button className="btn" onClick={() => setTour('main')}>
-          <Info size={13} /> rever o tour
+          <Info size={13} /> {t('rever o tour')}
         </button>
       </PageHead>
 
-      <Section title="Aparência" sub="Escuro por padrão. Papel é o tema claro.">
-        <div className="row gap16 wrap">
-          <div className="seg">
-            {(
-              [
-                ['dark', 'escuro'],
-                ['light', 'papel'],
-                ['system', 'sistema']
-              ] as const
-            ).map(([id, label]) => (
-              <span key={id} className={s.theme === id ? 'on' : ''} onClick={() => patch({ theme: id })}>
-                {label}
-              </span>
-            ))}
-          </div>
+      <Section title={t('Aparência')} sub={t('Escuro por padrão. Papel é o tema claro.')}>
+        <div className="row gap16 wrap" style={{ alignItems: 'flex-start' }}>
+          <Field label={t('Tema')}>
+            <div className="seg">
+              {(
+                [
+                  ['dark', 'escuro'],
+                  ['light', 'papel'],
+                  ['system', 'sistema']
+                ] as const
+              ).map(([id, label]) => (
+                <span key={id} className={s.theme === id ? 'on' : ''} onClick={() => patch({ theme: id })}>
+                  {t(label)}
+                </span>
+              ))}
+            </div>
+          </Field>
+          <Field label={t('Idioma')}>
+            <select className="select" style={{ width: 200 }} value={s.language ?? 'auto'} onChange={(e) => patch({ language: e.target.value as Settings['language'] })}>
+              <option value="auto">{t('Automático (sistema)')}</option>
+              <option value="pt">Português</option>
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </select>
+          </Field>
         </div>
       </Section>
 
       <div data-tour="st-rule">
-        <Section title="Regra do sistema" sub="Uma instrução que o Pilothouse mantém nas instruções globais de cada agente com login (CLAUDE.md, AGENTS.md, GEMINI.md). Com ela, o próprio agente declara em qual tarefa a sessão está, num comentário que não aparece no chat; é isso que organiza a barra lateral em repositório → tarefa → sessão. Sem a declaração, o app usa os padrões de branch e prompt mais abaixo.">
+        <Section title={t('Regra do sistema')} sub={t('Uma instrução que o Pilothouse mantém nas instruções globais de cada agente com login (CLAUDE.md, AGENTS.md, GEMINI.md). Com ela, o próprio agente declara em qual tarefa a sessão está, num comentário que não aparece no chat; é isso que organiza a barra lateral em repositório → tarefa → sessão. Sem a declaração, o app usa os padrões de branch e prompt mais abaixo.')}>
           <SystemRule />
         </Section>
       </div>
 
-      <Section title="Indicador de ativação" sub="Quando um agente chama uma skill, carrega uma regra/CLAUDE.md, usa um MCP ou um subagente, um aviso discreto aparece por alguns segundos. Com o Pilothouse em foco, ele aparece logo acima da caixa de texto; em qualquer outro app, num canto da tela — sem roubar foco nem cliques.">
+      <Section title={t('Indicador de ativação')} sub={t('Quando um agente chama uma skill, carrega uma regra/CLAUDE.md, usa um MCP ou um subagente, um aviso discreto aparece por alguns segundos. Com o Pilothouse em foco, ele aparece logo acima da caixa de texto; em qualquer outro app, num canto da tela — sem roubar foco nem cliques.')}>
         <div className="row gap16 wrap">
           <span className="row">
-            <Switch on={s.hudEnabled} onChange={(v) => patch({ hudEnabled: v })} /> mostrar fora do app (sobre outras janelas)
+            <Switch on={s.hudEnabled} onChange={(v) => patch({ hudEnabled: v })} /> {t('mostrar fora do app (sobre outras janelas)')}
           </span>
           {s.hudEnabled && (
             <div className="seg">
               {(
                 [
-                  ['top-left', '↖'],
-                  ['top-right', '↗'],
-                  ['bottom-left', '↙'],
-                  ['bottom-right', '↘']
+                  ['top-left', '↖', 'canto superior esquerdo'],
+                  ['top-right', '↗', 'canto superior direito'],
+                  ['bottom-left', '↙', 'canto inferior esquerdo'],
+                  ['bottom-right', '↘', 'canto inferior direito']
                 ] as const
-              ).map(([id, label]) => (
-                <span key={id} className={s.hudCorner === id ? 'on' : ''} onClick={() => patch({ hudCorner: id })} title={id}>
+              ).map(([id, label, tip]) => (
+                <span key={id} className={s.hudCorner === id ? 'on' : ''} onClick={() => patch({ hudCorner: id })} title={t(tip)}>
                   {label}
                 </span>
               ))}
@@ -148,9 +160,9 @@ export function SettingsPage() {
         </div>
       </Section>
 
-      <Section title="Repositórios" sub="O Pilothouse descobre repos pelas sessões dos agentes e pelo Claude Code. Adicione pastas raiz para encontrar o resto (busca até 3 níveis).">
+      <Section title={t('Repositórios')} sub={t('O Pilothouse descobre repos pelas sessões dos agentes e pelo Claude Code. Adicione pastas raiz para encontrar o resto (busca até 3 níveis).')}>
         <div className="col gap4">
-          {s.scanRoots.length === 0 && <div className="muted" style={{ fontSize: 12 }}>Nenhuma pasta raiz extra.</div>}
+          {s.scanRoots.length === 0 && <div className="muted" style={{ fontSize: 12 }}>{t('Nenhuma pasta raiz extra.')}</div>}
           {s.scanRoots.map((r) => (
             <div key={r} className="row">
               <span className="mono grow">{r}</span>
@@ -168,30 +180,31 @@ export function SettingsPage() {
               if (p && !s.scanRoots.includes(p)) {
                 await setSettings({ scanRoots: [...s.scanRoots, p] })
                 await call('repos:rescan')
-                toast('Pasta adicionada e repos reescaneados')
+                toast(t('Pasta adicionada e repos reescaneados'))
               }
             }}
           >
-            <FolderPlus size={12} /> adicionar pasta
+            <FolderPlus size={12} /> {t('adicionar pasta')}
           </button>
           <button
             className="btn sm ghost"
             onClick={async () => {
               await call('repos:rescan')
-              toast('Repos reescaneados')
+              toast(t('Repos reescaneados'))
             }}
           >
-            <RefreshCw size={12} /> reescanear
+            <RefreshCw size={12} /> {t('reescanear')}
           </button>
           <span className="grow" />
           <span className="row muted" style={{ fontSize: 12 }}>
-            sessão “ao vivo” se ativa nos últimos
-            <input className="input" type="number" min={15} style={{ width: 70 }} value={s.liveWindowSec} onChange={(e) => patch({ liveWindowSec: Math.max(15, Number(e.target.value) || 120) })} />s
+            {liveLabel[0]}
+            <input className="input" type="number" min={15} style={{ width: 70 }} value={s.liveWindowSec} onChange={(e) => patch({ liveWindowSec: Math.max(15, Number(e.target.value) || 120) })} />
+            {liveLabel[1]}
           </span>
         </div>
       </Section>
 
-      <Section title="Detecção por padrão (reserva)" sub="Usada só quando o agente não declarou a tarefa. Regex aplicada à branch, depois ao título e ao primeiro prompt de cada sessão. O 1º grupo de captura vira o id (work item do DevOps ou chave do Jira).">
+      <Section title={t('Detecção por padrão (reserva)')} sub={t('Usada só quando o agente não declarou a tarefa. Regex aplicada à branch, depois ao título e ao primeiro prompt de cada sessão. O 1º grupo de captura vira o id (work item do DevOps ou chave do Jira).')}>
         <div className="col gap8">
           {rules.map((r, i) => {
             const hit = testRule(r.pattern, testText)
@@ -215,33 +228,33 @@ export function SettingsPage() {
           })}
         </div>
         <div className="row">
-          <button className="btn sm" onClick={() => setRules([...rules, { id: uid(), name: 'Nova regra', pattern: '', source: 'ado', enabled: true }])}>
-            <Plus size={12} /> regra
+          <button className="btn sm" onClick={() => setRules([...rules, { id: uid(), name: t('Nova regra'), pattern: '', source: 'ado', enabled: true }])}>
+            <Plus size={12} /> {t('regra')}
           </button>
-          <input className="input code grow" value={testText} onChange={(e) => setTestText(e.target.value)} placeholder="teste: nome de branch ou título" />
+          <input className="input code grow" value={testText} onChange={(e) => setTestText(e.target.value)} placeholder={t('teste: nome de branch ou título')} />
           <button
             className="btn sm primary"
             disabled={JSON.stringify(rules) === JSON.stringify(s.taskRules)}
             onClick={async () => {
               await setSettings({ taskRules: rules })
               await call('snapshot:refresh')
-              toast('Regras salvas; sessões reclassificadas')
+              toast(t('Regras salvas; sessões reclassificadas'))
             }}
           >
-            salvar regras
+            {t('salvar regras')}
           </button>
         </div>
       </Section>
 
-      <Section title="Azure DevOps" sub="Organização detectada pelo MCP do Claude Code quando disponível. Use um PAT com escopo Work Items (Read & Write) em Conexões → Conectar manualmente.">
+      <Section title="Azure DevOps" sub={t('Organização detectada pelo MCP do Claude Code quando disponível. Use um PAT com escopo Work Items (Read & Write) em Conexões → Conectar manualmente.')}>
         <div className="grid3">
-          <Field label="Organização">
-            <input className="input" value={s.ado.org} onChange={(e) => patch({ ado: { ...s.ado, org: e.target.value.trim() } })} placeholder="minha-org" />
+          <Field label={t('Organização')}>
+            <input className="input" value={s.ado.org} onChange={(e) => patch({ ado: { ...s.ado, org: e.target.value.trim() } })} placeholder={t('minha-org')} />
           </Field>
-          <Field label="Projeto">
+          <Field label={t('Projeto')}>
             {projects.length ? (
               <select className="select" value={s.ado.project} onChange={(e) => patch({ ado: { ...s.ado, project: e.target.value } })}>
-                <option value="">(escolha)</option>
+                <option value="">{t('(escolha)')}</option>
                 {projects.map((p) => (
                   <option key={p}>{p}</option>
                 ))}
@@ -250,7 +263,7 @@ export function SettingsPage() {
               <input className="input" value={s.ado.project} onChange={(e) => patch({ ado: { ...s.ado, project: e.target.value } })} />
             )}
           </Field>
-          <Field label="Time (opcional, para a sprint)">
+          <Field label={t('Time (opcional, para a sprint)')}>
             <input className="input" value={s.ado.team} onChange={(e) => patch({ ado: { ...s.ado, team: e.target.value } })} />
           </Field>
         </div>
@@ -260,10 +273,10 @@ export function SettingsPage() {
             onClick={async () => {
               await call('ado:detect')
               await setSettings({})
-              toast(s.ado.org ? 'Organização já configurada' : 'Detecção concluída')
+              toast(s.ado.org ? t('Organização já configurada') : t('Detecção concluída'))
             }}
           >
-            detectar
+            {t('detectar')}
           </button>
           <button
             className="btn sm"
@@ -278,26 +291,26 @@ export function SettingsPage() {
               }
             }}
           >
-            testar conexão
+            {t('testar conexão')}
           </button>
           {adoUser && (
             <span className="chip fin">
               <Check size={11} /> {adoUser}
             </span>
           )}
-          {s.ado.detectedFrom && <span className="muted" style={{ fontSize: 11.5 }}>detectado via {s.ado.detectedFrom}</span>}
+          {s.ado.detectedFrom && <span className="muted" style={{ fontSize: 11.5 }}>{t('detectado via {fonte}', { fonte: s.ado.detectedFrom })}</span>}
         </div>
       </Section>
 
-      <Section title="Jira" sub="Para abrir chaves detectadas (ex.: PROJ-123) direto no navegador.">
-        <Field label="URL base">
-          <input className="input" value={s.jiraBaseUrl} onChange={(e) => patch({ jiraBaseUrl: e.target.value.trim() })} placeholder="https://suaempresa.atlassian.net" />
+      <Section title="Jira" sub={t('Para abrir chaves detectadas (ex.: PROJ-123) direto no navegador.')}>
+        <Field label={t('URL base')}>
+          <input className="input" value={s.jiraBaseUrl} onChange={(e) => patch({ jiraBaseUrl: e.target.value.trim() })} placeholder={t('https://suaempresa.atlassian.net')} />
         </Field>
       </Section>
 
-      <Section title="Barra de digitação e agentes">
+      <Section title={t('Barra de digitação e agentes')}>
         <div className="grid3">
-          <Field label="Provedor padrão (perguntar)">
+          <Field label={t('Provedor padrão (perguntar)')}>
             <select className="select" value={s.composerProvider} onChange={(e) => patch({ composerProvider: e.target.value as Settings['composerProvider'] })}>
               <option value="anthropic">Claude</option>
               <option value="openai">ChatGPT</option>
@@ -305,39 +318,39 @@ export function SettingsPage() {
             </select>
           </Field>
           {(['anthropic', 'openai', 'google'] as const).map((p) => (
-            <Field key={p} label={`Modelo ${p === 'anthropic' ? 'Claude' : p === 'openai' ? 'OpenAI' : 'Gemini'}`}>
+            <Field key={p} label={t('Modelo {nome}', { nome: p === 'anthropic' ? 'Claude' : p === 'openai' ? 'OpenAI' : 'Gemini' })}>
               <input className="input code" value={s.composerModel[p] ?? ''} onChange={(e) => patch({ composerModel: { ...s.composerModel, [p]: e.target.value.trim() } })} />
             </Field>
           ))}
-          <Field label="Permissão das tarefas" hint="Perguntas (texto que termina com ?) sempre rodam só lendo.">
+          <Field label={t('Permissão das tarefas')} hint={t('Perguntas (texto que termina com ?) sempre rodam só lendo.')}>
             <select className="select" value={s.agentPermissionMode} onChange={(e) => patch({ agentPermissionMode: e.target.value as Settings['agentPermissionMode'] })}>
-              <option value="plan">plan — só planeja, não altera</option>
-              <option value="default">default — pede permissão (sem resposta = nega)</option>
-              <option value="acceptEdits">acceptEdits — edita arquivos</option>
+              <option value="plan">plan — {t('só planeja, não altera')}</option>
+              <option value="default">default — {t('pede permissão (sem resposta = nega)')}</option>
+              <option value="acceptEdits">acceptEdits — {t('edita arquivos')}</option>
             </select>
           </Field>
         </div>
       </Section>
 
-      <Section title="Acesso remoto">
+      <Section title={t('Acesso remoto')}>
         <div className="row">
           <Switch on={s.remoteEnabled} onChange={(v) => patch({ remoteEnabled: v })} />
-          <span className="grow">Servidor para celular e widget</span>
-          porta
+          <span className="grow">{t('Servidor para celular e widget')}</span>
+          {t('porta')}
           <input className="input" type="number" style={{ width: 90 }} value={s.remotePort} onChange={(e) => patch({ remotePort: Math.min(65535, Math.max(1024, Number(e.target.value) || 7788)) })} />
         </div>
-        <div className="muted" style={{ fontSize: 12 }}>Pareamento, dispositivos, Tailscale e hooks ficam em Conexões.</div>
+        <div className="muted" style={{ fontSize: 12 }}>{t('Pareamento, dispositivos, Tailscale e hooks ficam em Conexões.')}</div>
       </Section>
 
-      <Section title="Atalhos">
+      <Section title={t('Atalhos')}>
         <div className="grid2" style={{ fontSize: 12.5 }}>
           {[
-            [IS_MAC ? '⌘⇧Espaço' : 'Ctrl+Shift+Space', 'traz o Pilothouse e foca a barra (global)'],
-            [`${MOD}K`, 'foca a barra de digitação'],
-            [`${MOD}B`, 'fixa / solta a barra lateral'],
-            [`${MOD}1…8`, 'troca de página'],
-            ['F11', 'maximiza'],
-            [DICTATE, `ditado do ${OS_NAME} (sem chave de transcrição)`]
+            [IS_MAC ? t('⌘⇧Espaço') : 'Ctrl+Shift+Space', t('traz o Pilothouse e foca a barra (global)')],
+            [`${MOD}K`, t('foca a barra de digitação')],
+            [`${MOD}B`, t('fixa / solta a barra lateral')],
+            [`${MOD}1…8`, t('troca de página')],
+            ['F11', t('maximiza')],
+            [DICTATE, t('ditado do {os} (sem chave de transcrição)', { os: OS_NAME })]
           ].map(([k, d]) => (
             <div key={k} className="row">
               <Keyboard size={12} />
@@ -348,7 +361,7 @@ export function SettingsPage() {
         </div>
       </Section>
 
-      <Section title="Sobre">
+      <Section title={t('Sobre')}>
         <div className="row">
           <Info size={13} />
           <span className="grow">
@@ -356,7 +369,7 @@ export function SettingsPage() {
           </span>
           {info.data && (
             <button className="btn sm" onClick={() => void open.path(info.data!.dataDir)}>
-              abrir pasta de dados
+              {t('abrir pasta de dados')}
             </button>
           )}
         </div>

@@ -5,10 +5,13 @@ import { useApp } from '../store'
 import { startRun, stopRun, useRuns } from '../runs'
 import type { AgentSession } from '@shared/types'
 import { DICTATE } from '../os'
+import { t, getLang } from '../i18n'
 
 // O texto diz o que fazer: "nota: …" ou "# …" vai para a memória, "…?" é pergunta (o agente só lê),
 // o resto é tarefa para o agente, no repositório do contexto (ou na própria sessão, dentro do chat).
-const NOTE = /^(#\s*|nota\s*:?\s+|anot[ae]\s*:?\s+|lembr[ae](?:r)?\s*:?\s+|memoriz[ae]\s*:?\s+)/i
+// Prefixos de nota em português, inglês ("note:", "remember") e francês ("note :", "retiens", "rappelle-toi").
+const NOTE =
+  /^(#\s*|nota\s*:?\s+|anot[ae]\s*:?\s+|lembr[ae](?:r)?\s*:?\s+|memoriz[ae]\s*:?\s+|note\s*:\s*|remember\s*:?\s+|(?:retiens|retenez)\s*:?\s+|(?:rappelle[- ]toi|rappelez[- ]vous)\s*:?\s+)/i
 
 export function Composer({ session, base }: { session?: AgentSession; base?: number }) {
   const { snap, repoFilter, composerFocusTick, composerPreset, toast, setOpenSession } = useApp()
@@ -49,33 +52,33 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
   const repoName = session?.repoName ?? snap.repos.find((r) => r.path === repo)?.name
 
   async function send() {
-    const t = text.trim()
-    if (!t) return
-    if (NOTE.test(t)) {
-      const content = t.replace(NOTE, '').trim()
+    const msg = text.trim()
+    if (!msg) return
+    if (NOTE.test(msg)) {
+      const content = msg.replace(NOTE, '').trim()
       try {
         await call('memory:save', { item: { content, title: '', type: 'note', tags: repoName ? [repoName] : [], description: '', id: '', agent: 'pilothouse', scope: 'global', path: null, modified: '', editable: true } })
         setText('')
-        toast('¶ anotado na memória')
+        toast(t('¶ anotado na memória'))
       } catch (e) {
         toast(String(e), true)
       }
       return
     }
-    const mode = t.endsWith('?') ? 'default' : undefined
+    const mode = msg.endsWith('?') ? 'default' : undefined
     if (session) {
       if (session.agent !== 'claude-code') {
         void call('agent:terminal', { cwd: session.repo ?? session.cwd, withClaude: false }).catch((e) => toast(String(e), true))
-        toast('Esta sessão continua no terminal do próprio agente')
+        toast(t('Esta sessão continua no terminal do próprio agente'))
         return
       }
       if (live) return
-      startRun({ prompt: t, cwd: session.cwd || session.repo || '', resume: session.id, mode, profile: session.profile ?? undefined, base })
+      startRun({ prompt: msg, cwd: session.cwd || session.repo || '', resume: session.id, mode, profile: session.profile ?? undefined, base })
       setText('')
       return
     }
-    if (!repo) return toast('Nenhum repositório encontrado — adicione uma pasta em Configurações', true)
-    const r = startRun({ prompt: t, cwd: repo, mode })
+    if (!repo) return toast(t('Nenhum repositório encontrado — adicione uma pasta em Configurações'), true)
+    const r = startRun({ prompt: msg, cwd: repo, mode })
     setText('')
     setOpenSession('run:' + r.id)
   }
@@ -87,7 +90,7 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
     }
     const keys = await call<{ id: string; set: boolean }[]>('keys:status').catch(() => [])
     if (!keys.some((k) => (k.id === 'openai' || k.id === 'groq') && k.set)) {
-      toast(`Ditado: adicione uma chave OpenAI ou Groq em Conexões, ou use ${DICTATE} aqui.`, true)
+      toast(t('Ditado: adicione uma chave OpenAI ou Groq em Conexões, ou use {atalho} aqui.', { atalho: DICTATE }), true)
       ta.current?.focus()
       return
     }
@@ -98,15 +101,15 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
       const chunks: Blob[] = []
       r.ondataavailable = (e) => e.data.size && chunks.push(e.data)
       r.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop())
+        stream.getTracks().forEach((tr) => tr.stop())
         setRec(null)
         setTranscribing(true)
         try {
           const buf = new Uint8Array(await new Blob(chunks, { type: mime }).arrayBuffer())
           let bin = ''
           for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
-          const out = await call<string>('voice:transcribe', { audio: btoa(bin), mime: 'audio/webm', lang: 'pt' })
-          setText((t) => (t ? t + ' ' : '') + out)
+          const out = await call<string>('voice:transcribe', { audio: btoa(bin), mime: 'audio/webm', lang: getLang() })
+          setText((cur) => (cur ? cur + ' ' : '') + out)
           ta.current?.focus()
         } catch (e) {
           toast(String(e), true)
@@ -117,11 +120,11 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
       r.start()
       setRec(r)
     } catch (e) {
-      toast('Microfone indisponível: ' + String(e), true)
+      toast(t('Microfone indisponível: {erro}', { erro: String(e) }), true)
     }
   }
 
-  const placeholder = transcribing ? 'transcrevendo…' : session ? 'Responder…' : repoName ? `O que fazer em ${repoName}?` : 'O que fazer?'
+  const placeholder = transcribing ? t('transcrevendo…') : session ? t('Responder…') : repoName ? t('O que fazer em {repo}?', { repo: repoName }) : t('O que fazer?')
   return (
     <div className="composer-wrap">
       <div className={'composer' + (focus ? ' focus' : '')} data-tour="composer">
@@ -142,7 +145,7 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
         />
         <div className="composer-bar">
           {!session && snap.repos.length > 0 && (
-            <select className="ctx-inline" value={repo} onChange={(e) => setRepo(e.target.value)} title="Repositório onde o agente vai trabalhar">
+            <select className="ctx-inline" value={repo} onChange={(e) => setRepo(e.target.value)} title={t('Repositório onde o agente vai trabalhar')}>
               {snap.repos.map((r) => (
                 <option key={r.path} value={r.path}>
                   {r.name}
@@ -151,10 +154,10 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
             </select>
           )}
           <span className="grow" />
-          <button className={'mic-btn' + (rec ? ' rec' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => void toggleMic()} title={rec ? 'Parar e transcrever' : 'Ditar'}>
+          <button className={'mic-btn' + (rec ? ' rec' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => void toggleMic()} title={rec ? t('Parar e transcrever') : t('Ditar')}>
             <Mic size={14} />
           </button>
-          <button className="send-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => (live ? stopRun(live.id) : void send())} disabled={!live && !text.trim()} title={live ? 'Parar o agente' : 'Enviar (Enter)'}>
+          <button className="send-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => (live ? stopRun(live.id) : void send())} disabled={!live && !text.trim()} title={live ? t('Parar o agente') : t('Enviar (Enter)')}>
             {live ? <Square size={12} fill="currentColor" /> : <ArrowUp size={16} strokeWidth={2.4} />}
           </button>
         </div>

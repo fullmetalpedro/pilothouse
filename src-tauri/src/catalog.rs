@@ -94,12 +94,12 @@ pub fn build() -> Catalog {
 
     for f in find_skill_files(&cd.join("skills"), 3) {
         let synced = path_str(&f).replace('/', "\\").contains("\\skills\\synced\\");
-        if let Some(s) = skill_from(&f, if synced { "claude.ai (sincronizada)" } else { "usuário" }, "claude-code", if synced { "anthropic-skills" } else { "" }) {
+        if let Some(s) = skill_from(&f, &crate::i18n::tr(if synced { "claude.ai (sincronizada)" } else { "usuário" }), "claude-code", if synced { "anthropic-skills" } else { "" }) {
             c.skills.push(s);
         }
     }
-    c.agents.extend(md_defs(&cd.join("agents"), "usuário"));
-    c.commands.extend(md_defs(&cd.join("commands"), "usuário"));
+    c.agents.extend(md_defs(&cd.join("agents"), &crate::i18n::tr("usuário")));
+    c.commands.extend(md_defs(&cd.join("commands"), &crate::i18n::tr("usuário")));
     let settings = read_json(&cd.join("settings.json")).unwrap_or(Value::Null);
     c.hooks.extend(hooks_from(&settings, "claude-code", "~/.claude/settings.json"));
     let enabled = settings["enabledPlugins"].as_object().cloned().unwrap_or_default();
@@ -174,7 +174,7 @@ pub fn build() -> Catalog {
 
     // MCP de cada agente
     let cj = read_json(&claude_json()).unwrap_or(Value::Null);
-    c.mcp.extend(mcp_from(&cj["mcpServers"], "claude-code", "usuário"));
+    c.mcp.extend(mcp_from(&cj["mcpServers"], "claude-code", &crate::i18n::tr("usuário")));
     if let Some(p) = cj["projects"].as_object() {
         for (path, cfg) in p {
             c.mcp.extend(mcp_from(&cfg["mcpServers"], "claude-code", &format!("local:{}", file_name(path))));
@@ -185,12 +185,12 @@ pub fn build() -> Catalog {
     if let Some(t) = read_text(&codex_dir().join("config.toml"), 500_000) {
         if let Ok(v) = toml::from_str::<toml::Value>(&t) {
             if let Ok(j) = serde_json::to_value(v) {
-                c.mcp.extend(mcp_from(&j["mcp_servers"], "codex", "usuário"));
+                c.mcp.extend(mcp_from(&j["mcp_servers"], "codex", &crate::i18n::tr("usuário")));
             }
         }
     }
     let gs = read_json(&gemini_dir().join("settings.json")).unwrap_or(Value::Null);
-    c.mcp.extend(mcp_from(&gs["mcpServers"], "gemini", "usuário"));
+    c.mcp.extend(mcp_from(&gs["mcpServers"], "gemini", &crate::i18n::tr("usuário")));
     for f in find_skill_files(&codex_dir().join("skills"), 3) {
         if let Some(s) = skill_from(&f, "codex", "codex", "") {
             c.skills.push(s);

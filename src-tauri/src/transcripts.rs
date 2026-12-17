@@ -59,7 +59,7 @@ fn feed_memory(items: &mut [Transcript]) {
             lines.push(l);
         }
         let parts: Vec<&str> = day.split('-').collect();
-        let title = if parts.len() == 3 { format!("Ditados de {}/{}/{}", parts[2], parts[1], parts[0]) } else { format!("Ditados de {day}") };
+        let title = if parts.len() == 3 { crate::i18n::trf("Ditados de {x}", &[("x", &format!("{}/{}/{}", parts[2], parts[1], parts[0]))]) } else { crate::i18n::trf("Ditados de {x}", &[("x", &day)]) };
         match mems.iter_mut().find(|m| m.id == id) {
             Some(m) => {
                 m.content = format!("{}\n{}", m.content, lines.join("\n"));
@@ -79,7 +79,7 @@ fn feed_memory(items: &mut [Transcript]) {
                 }
                 mems.insert(
                     0,
-                    MemoryItem { id, agent: "pilothouse".into(), scope: "global".into(), title, description: "Transcrições de voz do dia (Wispr Flow / pasta), associadas a repos e tarefas mencionados".into(), path: None, content: lines.join("\n"), modified: now_iso(), editable: true, kind: "transcript".into(), tags: all_tags },
+                    MemoryItem { id, agent: "pilothouse".into(), scope: "global".into(), title, description: crate::i18n::tr("Transcrições de voz do dia (Wispr Flow / pasta), associadas a repos e tarefas mencionados"), path: None, content: lines.join("\n"), modified: now_iso(), editable: true, kind: "transcript".into(), tags: all_tags },
                 );
             }
         }
@@ -99,7 +99,7 @@ fn wispr_ts(s: &str) -> String {
 pub fn import_wispr() -> Result<usize, String> {
     let db = wispr_db();
     if !db.exists() {
-        return Err("Wispr Flow não encontrado".into());
+        return Err(crate::i18n::tr("Wispr Flow não encontrado"));
     }
     let settings = store::settings();
     let list = store::transcripts();
@@ -169,7 +169,7 @@ pub fn import_folder() -> Result<usize, String> {
     let Some(folder) = store::settings().transcript_folder.filter(|f| !f.is_empty()) else { return Ok(0) };
     let dir = PathBuf::from(&folder);
     if !dir.is_dir() {
-        return Err("pasta não existe".into());
+        return Err(crate::i18n::tr("pasta não existe"));
     }
     let list = store::transcripts();
     let seen: HashSet<String> = list.iter().map(|t| t.id.clone()).collect();
@@ -213,7 +213,7 @@ pub fn add_composer(text: &str) {
 
 pub fn to_memory(id: &str) -> Result<MemoryItem, String> {
     let mut all = store::transcripts();
-    let t = all.iter_mut().find(|t| t.id == id).ok_or("não encontrada")?;
+    let t = all.iter_mut().find(|t| t.id == id).ok_or_else(|| crate::i18n::tr("não encontrada"))?;
     t.in_memory = true;
     let t = t.clone();
     store::set_transcripts(all);
@@ -222,7 +222,7 @@ pub fn to_memory(id: &str) -> Result<MemoryItem, String> {
         title: clip(&t.text, 70),
         kind: "transcript".into(),
         tags: [t.repo.clone(), t.task.clone(), Some(t.source.clone())].into_iter().flatten().collect(),
-        description: format!("Transcrição {} de {}", t.source, t.ts.chars().take(16).collect::<String>().replace('T', " ")),
+        description: crate::i18n::trf("Transcrição {x} de {y}", &[("x", &t.source), ("y", &t.ts.chars().take(16).collect::<String>().replace('T', " "))]),
         ..Default::default()
     })
 }

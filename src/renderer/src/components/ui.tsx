@@ -1,10 +1,14 @@
 import { useEffect, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { AgentSession } from '@shared/types'
+import { Rich } from './Rich'
+import { t } from '../i18n'
+
+const STATUS: Record<string, string> = { live: 'ao vivo', idle: 'parada', done: 'encerrada' }
 
 export function Dot({ s }: { s: Pick<AgentSession, 'status' | 'attention'> }) {
   const cls = s.attention === 'asking' ? 'ask' : s.status
-  return <span className={'dot ' + cls} title={s.attention === 'asking' ? 'aguardando você' : s.status} />
+  return <span className={'dot ' + cls} title={s.attention === 'asking' ? t('aguardando você') : STATUS[s.status] ? t(STATUS[s.status]) : s.status} />
 }
 
 export function Switch({ on, onChange, title }: { on: boolean; onChange: (v: boolean) => void; title?: string }) {
@@ -54,7 +58,7 @@ export function Drawer({ onClose, children, head }: { onClose: () => void; child
       <div className="drawer">
         <div className="drawer-head row" style={{ alignItems: 'flex-start' }}>
           <div className="grow">{head}</div>
-          <button className="btn ghost icon" onClick={onClose} title="Fechar (Esc)">
+          <button className="btn ghost icon" onClick={onClose} title={t('Fechar (Esc)')}>
             <X size={16} />
           </button>
         </div>
@@ -88,22 +92,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   )
 }
 
-/** Markdown leve: blocos de código, `inline`, **negrito**. Sem HTML cru. */
+/** Markdown completo + gráficos (```chart) + visuais isolados (```html, ```svg). */
 export function Md({ text }: { text: string }) {
-  const parts = text.split(/```[\w-]*\n?/)
-  return (
-    <>
-      {parts.map((p, i) =>
-        i % 2 === 1 ? (
-          <pre key={i}>{p.replace(/\n$/, '')}</pre>
-        ) : (
-          <span key={i}>
-            {p.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g).map((t, j) =>
-              t.startsWith('`') && t.endsWith('`') && t.length > 2 ? <code key={j}>{t.slice(1, -1)}</code> : t.startsWith('**') && t.endsWith('**') && t.length > 4 ? <b key={j}>{t.slice(2, -2)}</b> : t
-            )}
-          </span>
-        )
-      )}
-    </>
-  )
+  return <Rich text={text} />
 }

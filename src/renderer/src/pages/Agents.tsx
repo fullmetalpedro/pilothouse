@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useApp } from '../store'
 import { ago, isGeneral, byTask } from '../util'
 import { KIND_GLYPH } from '../theme'
+import { t } from '../i18n'
 import type { AgentSession } from '@shared/types'
 
 type Range = 'live' | '24h' | '7d'
@@ -48,16 +49,16 @@ export function AgentsPage() {
   return (
     <div className="page slim">
       <div className="slim-head">
-        <h1>{repoFilter ?? 'Agentes'}</h1>
+        <h1>{repoFilter ?? t('Agentes')}</h1>
         {repoFilter && (
           <span className="link" onClick={() => setRepoFilter(null)}>
-            todos
+            {t('todos')}
           </span>
         )}
         <span className="grow" />
         <span className="slim-stat">
-          <span className={live ? 'live' : ''}>{live} ao vivo</span>
-          {asking > 0 && <span className="ask"> · {asking} esperando você</span>}
+          <span className={live ? 'live' : ''}>{t('{n} ao vivo', { n: live })}</span>
+          {asking > 0 && <span className="ask"> · {t('{n} esperando você', { n: asking })}</span>}
         </span>
         <span className="text-tabs">
           {RANGES.map((r) => (
@@ -69,21 +70,21 @@ export function AgentsPage() {
                 localStorage.setItem('ph.range', r.id)
               }}
             >
-              {r.label}
+              {t(r.label)}
             </span>
           ))}
         </span>
       </div>
 
       <div data-tour="overview" className="slim-list">
-        {groups.length === 0 && <div className="slim-empty">Nada por aqui. Escreva abaixo o que o agente deve fazer.</div>}
+        {groups.length === 0 && <div className="slim-empty">{t('Nada por aqui. Escreva abaixo o que o agente deve fazer.')}</div>}
         {groups.map(([repo, list]) => (
           <section key={repo} className="slim-group">
-            <div className="slim-repo">{repo}</div>
-            {(repo === 'geral' ? [{ key: '', label: '', sessions: list }] : byTask(list)).map((t) => (
-              <div key={t.key || '_'}>
-                {t.key && <div className="slim-task">{t.label}</div>}
-                {t.sessions.map((s) => {
+            <div className="slim-repo">{repo === 'geral' ? t('geral') : repo}</div>
+            {(repo === 'geral' ? [{ key: '', label: '', sessions: list }] : byTask(list)).map((g) => (
+              <div key={g.key || '_'}>
+                {g.key && <div className="slim-task">{g.label}</div>}
+                {g.sessions.map((s) => {
                   const tour = first
                   first = false
                   return <Row key={s.id} s={s} tour={tour} pulse={(lastAct[s.id] ?? 0) > now - 1500} onOpen={() => setOpenSession(s.id)} />
@@ -104,7 +105,7 @@ function Row({ s, onOpen, pulse, tour }: { s: AgentSession; onOpen: () => void; 
     <div data-tour={tour ? 'agent-card' : undefined} className={'srow' + (pulse ? ' pulse' : '')} onClick={onOpen}>
       <span className={'dot ' + state} />
       <span className="t ellipsis">{s.title}</span>
-      <span className="a ellipsis">{s.attention === 'asking' ? 'esperando você' : skill ? `${KIND_GLYPH.skill} ${skill.split(':').pop()}` : s.lastAction ?? ''}</span>
+      <span className="a ellipsis">{s.attention === 'asking' ? t('esperando você') : skill ? `${KIND_GLYPH.skill} ${skill.split(':').pop()}` : s.lastAction ?? ''}</span>
       <span className="w">{ago(s.lastActivity)}</span>
     </div>
   )

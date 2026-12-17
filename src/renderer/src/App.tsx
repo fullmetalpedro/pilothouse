@@ -17,7 +17,9 @@ import { SettingsPage } from './pages/Settings'
 import { ChatView } from './components/Chat'
 import { Notices } from './components/Hud'
 import { MOD, isMod } from './os'
+import { t, tn, locale } from './i18n'
 
+// rótulos e grupos em português; t() na hora de mostrar
 const NAV: { id: Page; label: string; icon: any; key: string; group: string }[] = [
   { id: 'agents', label: 'Agentes', icon: Bot, key: '1', group: 'trabalho' },
   { id: 'tasks', label: 'Tarefas', icon: ListTodo, key: '2', group: 'trabalho' },
@@ -88,11 +90,11 @@ function PageHost({ page }: { page: Page }) {
   useEffect(() => {
     if (page === shown) return
     setPhase('out')
-    const t = setTimeout(() => {
+    const tm = setTimeout(() => {
       setShown(page)
       setPhase('in')
     }, 110)
-    return () => clearTimeout(t)
+    return () => clearTimeout(tm)
   }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div key={shown} className={'page-host ' + phase}>
@@ -210,15 +212,15 @@ function Shell() {
             go('agents')
           }}
         >
-          {ss.length === 0 && <div className="leaf muted">sem sessões</div>}
-          {tasks.map((t) => (
-            <div key={t.key || '_'} className="task-node">
-              {(t.key || tasks.length > 1) && (
-                <div className="task-label ellipsis" title={t.label}>
-                  {t.label}
+          {ss.length === 0 && <div className="leaf muted">{t('sem sessões')}</div>}
+          {tasks.map((tk) => (
+            <div key={tk.key || '_'} className="task-node">
+              {(tk.key || tasks.length > 1) && (
+                <div className="task-label ellipsis" title={tk.label}>
+                  {tk.label}
                 </div>
               )}
-              {t.sessions.slice(0, 4).map((x) => (
+              {tk.sessions.slice(0, 4).map((x) => (
                 <SessionLeaf key={x.id} s={x} active={openSession === x.id} onOpen={() => setOpenSession(x.id)} />
               ))}
             </div>
@@ -232,12 +234,12 @@ function Shell() {
   for (const n of NAV) {
     if (n.group !== group) {
       group = n.group
-      if (group !== 'trabalho') nav.push(<div key={'g' + group} className="nav-label">{group}</div>)
+      if (group !== 'trabalho') nav.push(<div key={'g' + group} className="nav-label">{t(group)}</div>)
     }
     nav.push(
       <div key={n.id} data-tour={'nav-' + n.id} className={'nav-item' + (page === n.id ? ' active' : '')} onClick={() => go(n.id)} title={`${MOD}${n.key}`}>
         <n.icon size={15} strokeWidth={1.7} />
-        {n.label}
+        {t(n.label)}
         {n.id === 'agents' && (asking ? <span className="count hot">{asking} ●</span> : live ? <span className="count">{live}</span> : null)}
       </div>
     )
@@ -250,31 +252,32 @@ function Shell() {
 
       <div className={'topbar' + (topShow ? ' show' : '')} onMouseEnter={() => clearTimeout(hideT.current)}>
         <current.icon size={14} />
-        <span>{current.label}</span>
+        <span>{t(current.label)}</span>
         {repoFilter && (
-          <span className="chip click" onClick={() => setRepoFilter(null)} title="Limpar filtro de repo">
+          <span className="chip click" onClick={() => setRepoFilter(null)} title={t('Limpar filtro de repo')}>
             <GitBranch size={11} /> {repoFilter} ×
           </span>
         )}
         <div className="drag" data-tauri-drag-region onDoubleClick={() => void win.toggleMaximize()}>
           <span data-tauri-drag-region>
-            pilothouse · {live} ao vivo{asking ? ` · ${asking} aguardando você` : ''}
+            pilothouse · {t('{n} ao vivo', { n: live })}
+            {asking ? ' · ' + t('{n} aguardando você', { n: asking }) : ''}
           </span>
         </div>
-        <button className="btn sm ghost" onClick={focusComposer} title={`Barra de digitação (${MOD}K)`}>
+        <button className="btn sm ghost" onClick={focusComposer} title={t('Barra de digitação ({atalho})', { atalho: MOD + 'K' })}>
           <Search size={12} /> <span className="kbd">{MOD}K</span>
         </button>
-        <button className="btn sm ghost icon" onClick={() => void setSettings({ sidebarPinned: !pinned })} title={pinned ? `Esconder barra lateral (${MOD}B)` : `Fixar barra lateral (${MOD}B)`}>
+        <button className="btn sm ghost icon" onClick={() => void setSettings({ sidebarPinned: !pinned })} title={pinned ? t('Esconder barra lateral ({atalho})', { atalho: MOD + 'B' }) : t('Fixar barra lateral ({atalho})', { atalho: MOD + 'B' })}>
           {pinned ? <PinOff size={13} /> : <Pin size={13} />}
         </button>
         <div className="winbtns">
-          <button className="winbtn" onClick={() => void win.minimize()} title="Minimizar">
+          <button className="winbtn" onClick={() => void win.minimize()} title={t('Minimizar')}>
             <Minus size={14} />
           </button>
-          <button className="winbtn" onClick={() => void win.toggleMaximize().then(() => win.isMaximized().then(setMaxed))} title={maxed ? 'Restaurar' : 'Maximizar'}>
+          <button className="winbtn" onClick={() => void win.toggleMaximize().then(() => win.isMaximized().then(setMaxed))} title={maxed ? t('Restaurar') : t('Maximizar')}>
             {maxed ? <Copy size={12} /> : <Square size={11} />}
           </button>
-          <button className="winbtn close" onClick={() => void win.close()} title="Fechar">
+          <button className="winbtn close" onClick={() => void win.close()} title={t('Fechar')}>
             <X size={15} />
           </button>
         </div>
@@ -287,7 +290,7 @@ function Shell() {
           </span>
           <b data-tauri-drag-region>pilothouse</b>
           <span className="grow" data-tauri-drag-region />
-          <button className="btn sm ghost icon" onClick={() => void setSettings({ sidebarPinned: !pinned })} title={pinned ? `Esconder (${MOD}B) — reaparece com o mouse na borda` : `Fixar (${MOD}B)`}>
+          <button className="btn sm ghost icon" onClick={() => void setSettings({ sidebarPinned: !pinned })} title={pinned ? t('Esconder ({atalho}) — reaparece com o mouse na borda', { atalho: MOD + 'B' }) : t('Fixar ({atalho})', { atalho: MOD + 'B' })}>
             {pinned ? <PinOff size={12} /> : <Pin size={12} />}
           </button>
         </div>
@@ -298,7 +301,7 @@ function Shell() {
               id="__geral"
               open={isOpen('__geral', false)}
               onToggle={() => toggle('__geral', false)}
-              label="geral"
+              label={t('geral')}
               live={general.some((x) => x.status === 'live')}
               count={general.length}
             >
@@ -310,11 +313,11 @@ function Shell() {
           {repoNodes(activeRepos)}
           {otherRepos.length > 0 && (
             <>
-              <div className="side-section click" onClick={() => setAllRepos(!allRepos)} title={allRepos ? 'Esconder os sem atividade na semana' : 'Mostrar todos os repositórios'}>
+              <div className="side-section click" onClick={() => setAllRepos(!allRepos)} title={allRepos ? t('Esconder os sem atividade na semana') : t('Mostrar todos os repositórios')}>
                 <span className={'chev' + (allRepos ? ' open' : '')}>
                   <ChevronRight size={11} />
                 </span>
-                {allRepos ? 'menos' : `mais ${otherRepos.length} repositórios`}
+                {allRepos ? t('menos') : tn(otherRepos.length, 'mais {n} repositório', 'mais {n} repositórios')}
               </div>
               <div className={'collapse' + (allRepos ? ' open' : '')}>
                 <div>{repoNodes(otherRepos)}</div>
@@ -324,7 +327,7 @@ function Shell() {
         </div>
         <div className="side-foot muted">
           <span className={'dot ' + (live ? 'live' : '')} />
-          <span className="grow ellipsis">{snap.generatedAt ? `${live} ao vivo · ${new Date(snap.generatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : 'lendo sessões…'}</span>
+          <span className="grow ellipsis">{snap.generatedAt ? `${t('{n} ao vivo', { n: live })} · ${new Date(snap.generatedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : t('lendo sessões…')}</span>
         </div>
       </aside>
 

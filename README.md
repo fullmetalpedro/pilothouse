@@ -1,108 +1,102 @@
-# Pilothouse
+<p align="center">
+  <img src="docs/screens/hero.png" alt="Pilothouse" width="860">
+</p>
 
-A ponte de comando dos seus agentes de IA. Um app de desktop leve (Tauri + Rust) que mostra,
-em tempo real, o que o Claude Code, o Codex e o Gemini CLI estão fazendo: em qual repo,
-em qual tarefa, quais skills, regras, MCPs e subagentes estão sendo chamados — e quem está
-esperando por você. Funciona também pelo celular.
+<h1 align="center">Pilothouse</h1>
 
-![Agentes](docs/agentes.png)
+<p align="center">
+  The bridge for your AI coding agents. See what Claude Code, Codex and Gemini are doing —<br>
+  in which repo, on which task, with which skills and rules — and talk to them from one quiet window.
+</p>
 
-## Instalar
+<p align="center">
+  <a href="INSTALL.md"><b>Install</b></a> ·
+  <a href="AGENTS.md">Contributing</a> ·
+  <a href="README.pt-BR.md">Português</a> ·
+  <a href="docs/showcase.mp4">Video</a>
+  <br>Windows · macOS · English · Português · Français
+</p>
 
-Rode `Pilothouse_0.1.0_x64-setup.exe` (instala só para o seu usuário, sem admin). O WebView2
-já vem no Windows 11; se faltar, o instalador baixa.
+---
 
-Na primeira abertura não há nada para configurar: o app lê `~/.claude`, `~/.codex`, `~/.gemini`,
-o Wispr Flow e o MCP do Azure DevOps já configurado no Claude Code.
+## Why
 
-## O que tem
+Running several agents at once turns into tab soup: which session is still working, which one is waiting
+for you, which repo was that, did it actually load the rule you wrote? Pilothouse reads the session files
+your agents already write and turns them into one live tree — **repository → task → session** — with a
+real chat for each session and a side panel showing every file the agent read or changed.
 
-| Página | |
-|---|---|
-| **Agentes** | Sessões agrupadas por repo, status ao vivo, quem pede permissão ou terminou, task detectada, última ação e o que foi carregado (✦ skill, § regra, ⌁ MCP, ◇ subagente), feed de atividade. Clique numa sessão para a linha do tempo completa. |
-| **Tasks** | Kanban interno; sessões entram sozinhas na task (por `AB#123`, `feature/12345-x`, `PROJ-12`…). Painel do Azure DevOps: meus itens, sprint, mudar estado, criar, importar, mandar para um agente. |
-| **Memória** | Memórias do Claude por projeto, CLAUDE.md, Codex, Gemini e a memória do próprio Pilothouse (notas e ditados). Editar, apagar (vai para a Lixeira), exportar para um projeto. |
-| **Skills & Regras** | Studio: criar/editar skills (`SKILL.md`), editar CLAUDE.md/AGENTS.md/`.claude/rules`, biblioteca de regras guardada no app e publicada nos repos que você escolher. MCP, hooks, subagentes, comandos, plugins. |
-| **Rotinas** | Prompts agendados (intervalo / diário / manual) que rodam `claude -p` num repo e te notificam. |
-| **Transcrições** | Wispr Flow e uma pasta sua viram memória diária, ligada ao repo e à task que você mencionou. |
-| **Conexões** | Contas detectadas (só as que têm login; várias contas do Claude Code via `~/.claude-<nome>`), chaves de API (criptografadas com DPAPI), celular, Tailscale, hooks de atenção, token do widget, MCPs. |
-| **Configurações** | Pastas de repos, regras de detecção de task com teste ao vivo, Azure DevOps, Jira, modelos, permissões dos agentes. |
+Nothing to configure. It picks up the accounts already signed in on your machine.
 
-**Barra de digitação** (Ctrl+K, ou Ctrl+Shift+Space de qualquer lugar): perguntar ao Claude/ChatGPT/Gemini
-com contexto dos seus agentes, disparar um agente headless num repo, salvar nota, criar task. Microfone grava
-e transcreve via Groq ou OpenAI (ou use Win+H).
+## Highlights
 
-**Indicador de ativação**: quando um agente chama uma skill, carrega uma regra/CLAUDE.md, usa um MCP ou um
-subagente, um aviso discreto aparece por alguns segundos, no canto da janela ou, com outro app em foco (o
-Claude Desktop, por exemplo), num canto da tela, sem roubar foco nem cliques. Desligável em Configurações.
+**Sessions organize themselves.** A small system rule asks each agent to declare its task in an invisible
+comment (`AB#4821 Fix login`, `Refactor invoice queue`, or `general`). Sessions that share a ticket number
+land together; questions that don't belong to any repo go to *general*. Newly cloned repos show up on
+their own within seconds.
 
-**Tour**: na primeira abertura, um tour de um minuto com spotlight (Esc ou "pular" sai na hora; fica em
-Configurações para rever).
+**A real chat, not a log.** Click a session to read it like a conversation: messages, collapsed tool
+calls, skills and subagents called out. Keep talking and the reply resumes the same session. End with `?`
+and the agent only reads; start with `note:` and it goes to memory. Everything else is a task.
 
-**Temas**: escuro (padrão), papel (claro) ou o do sistema.
+**See what the agent touches.** The file panel lists what was read, edited and created, with a line diff
+for each edit and a live preview of the file — Markdown, code, images, video, audio, PDF, HTML and CSV.
+While the agent works, the panel follows the latest change.
 
-**Janela Zen**: sem moldura. Encoste o mouse no topo para minimizar/maximizar/fechar; na borda esquerda para
-a barra lateral. Ctrl+B fixa a barra, Ctrl+1…8 troca de página.
+**Rich answers.** Replies render as full Markdown (tables, task lists, links, images). Agents can answer
+with a `chart` code block and get a native, animated SVG chart, or with `html` / `svg` blocks for a
+sandboxed visual.
 
-## Celular
+**Quiet by design.** Monochrome, two typefaces, color only for state. When an agent uses a skill, follows a
+rule or calls an MCP server, a single green monospace line appears in the corner — `✦ used revisar-codigo`
+— and fades away. With another app in front, the same notice floats in a corner of the screen.
 
-1. Conexões → ligue o **servidor remoto**.
-2. Para alcançar o PC: ative **rede local** (mesmo Wi-Fi) ou, melhor, instale o **Tailscale** no PC e no
-   iPhone e ligue o **Tailscale serve** (HTTPS só dentro da sua tailnet, sem abrir portas).
-3. **Gerar código de pareamento** → aponte a câmera do iPhone para o QR. No Safari, Compartilhar →
-   *Adicionar à Tela de Início* para virar app.
+**Everything else in one place.** Skills & rules studio, memory across agents, scheduled routines, voice
+transcripts, Azure DevOps and Jira tasks, multiple Claude Code accounts (sign in through the browser, no
+terminal), and a phone view over your tailnet.
 
-O celular mostra contadores, agentes por repo, quem pede atenção, linha do tempo e permite iniciar um agente.
-Cada aparelho tem um token próprio (30 dias, renovado no uso) que você revoga em Conexões. Os **hooks de
-atenção** (Conexões) fazem o Claude Code avisar o Pilothouse quando pede permissão ou termina — com backup
-do `settings.json`.
+<p align="center">
+  <img src="docs/screens/chat.png" alt="Chat with the file panel" width="860">
+</p>
 
-<img src="docs/celular.jpg" width="260" alt="celular">
+## Install
 
-Inspirado no [remotty](https://github.com/pablowinck/remotty); reimplementado em Rust dentro do app.
+Download the installer for your system from [`releases/`](releases/) and run it. Checks and
+troubleshooting are in **[INSTALL.md](INSTALL.md)**, written so an agent can follow it for you, too.
 
-### Widget do iPhone
+| | Installer | |
+|---|---|---|
+| Windows 10/11 (x64) | `Pilothouse_0.1.0_x64-setup.exe` | per-user, no admin, ~3 MB |
+| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.0_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
 
-O endpoint `/api/status` com o **token do widget** (somente leitura, Conexões) devolve contadores e agentes em
-JSON. Com o Tailscale serve ligado, peça ao Claude no app do iPhone para criar o widget a partir desse endereço.
+Chatting with agents requires [Claude Code](https://docs.claude.com/en/docs/claude-code). Codex and Gemini CLI
+sessions are shown when present.
 
-## Números (v0.1, Windows 11)
+## Light on your machine
 
-- Instalador: **3 MB** · instalado: **7,5 MB**
-- Processo Rust: ~17 MB de RAM privada; com o WebView2: ~250 MB no total
+- ~3 MB installer, ~8 MB installed: it uses the system webview, no bundled Chromium, no Node at runtime.
+- ~17 MB of RAM for the Rust process; session files are parsed incrementally every 1.5 s.
+- Local-first: it only reads agent files. Nothing leaves your machine unless you add a key or turn on the
+  phone server yourself.
 
-## Desenvolvimento
+## Languages
 
-Requisitos: Node 22+, Rust (`stable-x86_64-pc-windows-gnullvm`) e LLVM-MinGW
-(`winget install MartinStorsjo.LLVM-MinGW.UCRT`). Não precisa de Visual Studio.
+The interface follows your system language — English, Português (Brasil) or Français — and can be changed
+in Settings. The system rule written to your agents' instructions follows the same language.
+
+## Build from source
 
 ```bash
-npm install
-npm run dev        # tauri dev (Vite na 1420 + app)
-npm run typecheck
-npm test           # cargo test
-npm run build      # instalador NSIS em $LOCALAPPDATA/ph-target/release/bundle/nsis
+npm ci
+npm run dev          # hot-reload app
+npm run typecheck && npm test
+npm run build:win    # Windows installer (NSIS)
+npm run build:mac    # macOS universal .dmg (on a Mac)
 ```
 
-`scripts/rust-env.sh` coloca o LLVM-MinGW no PATH e usa `$LOCALAPPDATA/ph-target` como pasta de build
-(evita caminhos longos no Windows). Com a toolchain GNU o `WebView2Loader.dll` precisa ir junto do exe —
-ele está em `src-tauri/` e o instalador já o inclui.
+Windows builds use the `stable-x86_64-pc-windows-gnullvm` toolchain with LLVM-MinGW, no Visual Studio.
+See [AGENTS.md](AGENTS.md) for the layout, conventions and how to verify changes.
 
-## Arquitetura
+## License
 
-```
-src-tauri/src/
-  lib.rs          um comando Tauri `call(cmd, args)` → dispatch; eventos snapshot/stream/...
-  sessions.rs     parser incremental dos JSONL do Claude e do Codex (polling 1,5 s)
-  taskdetect.rs   regex → task (ADO / Jira)
-  catalog.rs      skills, regras, MCP, hooks, plugins, subagentes, comandos + uso
-  memory.rs       memórias de todos os agentes
-  studio.rs       criar skills, biblioteca de regras → .claude/rules/ph-*.md
-  routines.rs     agendador de `claude -p`
-  remote.rs       servidor do celular (tiny_http), pareamento, SSE, hooks, Tailscale
-  ado.rs llm.rs agent.rs transcripts.rs accounts.rs store.rs util.rs
-src/renderer/     React 19 — páginas, barra de digitação, tema analógico de terminal (escuro e papel)
-```
-
-Dados do app ficam em `%APPDATA%/dev.pilothouse.app` (JSON + segredos DPAPI). O Pilothouse só lê os arquivos
-dos agentes, exceto quando você edita algo explicitamente (skills, regras, memória, hooks).
+MIT

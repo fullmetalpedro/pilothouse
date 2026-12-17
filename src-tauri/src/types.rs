@@ -144,6 +144,9 @@ pub struct Settings {
     pub tours_seen: Vec<String>,
     pub system_rule: String,
     pub system_rule_enabled: bool,
+    /// "auto" | "pt" | "en" | "fr". Instalação nova: "auto"; configurações antigas sem o campo eram só em português.
+    #[serde(default = "legacy_language")]
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -181,6 +184,7 @@ impl Default for Settings {
             tours_seen: vec![],
             system_rule: crate::sysrule::DEFAULT.into(),
             system_rule_enabled: true,
+            language: "auto".into(),
         }
     }
 }
@@ -435,4 +439,8 @@ pub struct StreamChunk {
     /// perfil que precisa entrar na conta (o chat mostra o botão "entrar")
     #[serde(skip_serializing_if = "Option::is_none")]
     pub needs_login: Option<String>,
+}
+
+fn legacy_language() -> String {
+    "pt".into()
 }

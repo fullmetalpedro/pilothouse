@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 fn base() -> Result<String, String> {
     let org = store::settings().ado.org;
     if org.is_empty() {
-        return Err("Configure a organização do Azure DevOps em Configurações.".into());
+        return Err(crate::i18n::tr("Configure a organização do Azure DevOps em Configurações."));
     }
     Ok(format!("https://dev.azure.com/{}", org))
 }
@@ -16,7 +16,7 @@ fn auth() -> Result<String, String> {
     if let Some(pat) = store::secret("ado") {
         return Ok(format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!(":{pat}"))));
     }
-    az_token().map(|t| format!("Bearer {t}")).ok_or_else(|| "Adicione um PAT do Azure DevOps em Conexões → Chaves (ou faça `az login`).".into())
+    az_token().map(|t| format!("Bearer {t}")).ok_or_else(|| crate::i18n::tr("Adicione um PAT do Azure DevOps em Conexões → Chaves (ou faça `az login`)."))
 }
 
 /// Sem PAT: usa o login do Azure CLI, se houver (token cacheado por 45 min).
@@ -60,7 +60,7 @@ fn req(method: &str, path: &str, body: Option<Value>, ctype: &str) -> Result<Val
     let status = res.status().as_u16();
     let text = res.into_body().read_to_string().unwrap_or_default();
     if status == 203 || status == 401 {
-        return Err(format!("PAT inválido ou expirado (HTTP {status})."));
+        return Err(crate::i18n::trf("PAT inválido ou expirado (HTTP {x}).", &[("x", &status.to_string())]));
     }
     if !(200..300).contains(&status) {
         return Err(format!("Azure DevOps HTTP {status}: {}", text.chars().take(300).collect::<String>()));
@@ -150,7 +150,7 @@ pub fn update(id: u64, patch: Value) -> Result<AdoWorkItem, String> {
 }
 
 pub fn comment(id: u64, text: &str) -> Result<Value, String> {
-    let item = get_items(&[id])?.into_iter().next().ok_or("work item não encontrado")?;
+    let item = get_items(&[id])?.into_iter().next().ok_or_else(|| crate::i18n::tr("work item não encontrado"))?;
     let proj = item.url.split('/').nth(4).unwrap_or("").to_string();
     req("POST", &format!("/{proj}/_apis/wit/workItems/{id}/comments?api-version=7.1-preview.4"), Some(json!({ "text": text })), "application/json")
 }
@@ -158,7 +158,7 @@ pub fn comment(id: u64, text: &str) -> Result<Value, String> {
 pub fn create(input: Value) -> Result<AdoWorkItem, String> {
     let project = store::settings().ado.project;
     if project.is_empty() {
-        return Err("Defina o projeto do Azure DevOps em Configurações.".into());
+        return Err(crate::i18n::tr("Defina o projeto do Azure DevOps em Configurações."));
     }
     let me = profile()?;
     let mut ops = vec![json!({ "op": "add", "path": "/fields/System.Title", "value": input["title"] }), json!({ "op": "add", "path": "/fields/System.AssignedTo", "value": me["name"] })];

@@ -19,7 +19,7 @@ fn agent() -> ureq::Agent {
 }
 
 pub fn chat(stream_id: &str, provider: &str, messages: &[ChatMessage], system: &str, emit: &dyn Fn(&str)) -> Result<(), String> {
-    let key = store::secret(provider).ok_or(format!("Sem chave para {provider}. Adicione em Conexões → Chaves de API."))?;
+    let key = store::secret(provider).ok_or(crate::i18n::trf("Sem chave para {x}. Adicione em Conexões → Chaves de API.", &[("x", provider)]))?;
     let model = store::settings().composer_model.get(provider).cloned().unwrap_or_default();
     let a = agent();
     let res = match provider {
@@ -89,7 +89,7 @@ pub fn transcribe(audio: &[u8], mime: &str, language: Option<&str>) -> Result<St
     } else if let Some(k) = store::secret("openai") {
         ("https://api.openai.com/v1/audio/transcriptions", k, "gpt-4o-mini-transcribe")
     } else {
-        return Err("Para ditar, adicione uma chave OpenAI ou Groq (ou use Win+H, o ditado do Windows).".into());
+        return Err(crate::i18n::tr("Para ditar, adicione uma chave OpenAI ou Groq (ou use Win+H, o ditado do Windows)."));
     };
     let boundary = format!("----ph{}", crate::util::random_hex(12));
     let mut body: Vec<u8> = vec![];
@@ -105,7 +105,7 @@ pub fn transcribe(audio: &[u8], mime: &str, language: Option<&str>) -> Result<St
     let status = res.status().as_u16();
     let text = res.into_body().read_to_string().unwrap_or_default();
     if !(200..300).contains(&status) {
-        return Err(format!("Transcrição {status}: {}", text.chars().take(200).collect::<String>()));
+        return Err(crate::i18n::trf("Transcrição {x}: {y}", &[("x", &status.to_string()), ("y", &text.chars().take(200).collect::<String>())]));
     }
     let j: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     Ok(j["text"].as_str().unwrap_or("").trim().to_string())

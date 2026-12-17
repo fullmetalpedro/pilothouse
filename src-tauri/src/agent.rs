@@ -55,7 +55,7 @@ pub fn run(stream_id: String, prompt: String, cwd: String, opts: RunOpts, emit: 
     std::thread::spawn(move || {
         let chunk = |c: StreamChunk| emit(StreamChunk { stream_id: stream_id.clone(), ..c });
         let Some(exe) = find_claude() else {
-            chunk(StreamChunk { error: Some("Claude Code CLI não encontrado (esperado em ~/.local/bin/claude.exe).".into()), done: Some(true), ..Default::default() });
+            chunk(StreamChunk { error: Some(crate::i18n::tr("Claude Code CLI não encontrado (esperado em ~/.local/bin/claude.exe).")), done: Some(true), ..Default::default() });
             return;
         };
         let (profile, dir) = profile_dir(opts.profile.as_deref());
@@ -127,7 +127,9 @@ pub fn run(stream_id: String, prompt: String, cwd: String, opts: RunOpts, emit: 
                                     m => ("tool", m.to_string()),
                                 };
                                 let d = ["command", "file_path", "pattern", "description"].iter().find_map(|k| input[*k].as_str()).unwrap_or("");
-                                chunk(StreamChunk { event: Some(ev(kind, name, clip(d, 160))), ..Default::default() });
+                                // caminho de arquivo vai inteiro: o chat abre o arquivo no painel
+                                let d = if input["file_path"].is_string() { d.to_string() } else { clip(d, 160) };
+                                chunk(StreamChunk { event: Some(ev(kind, name, d)), ..Default::default() });
                             }
                         }
                     }
@@ -135,7 +137,7 @@ pub fn run(stream_id: String, prompt: String, cwd: String, opts: RunOpts, emit: 
                         let secs = o["duration_ms"].as_f64().unwrap_or(0.0) / 1000.0;
                         let cost = o["total_cost_usd"].as_f64().map(|c| format!(" · US$ {c:.3}")).unwrap_or_default();
                         let kind = if o["is_error"] == true { "error" } else { "text" };
-                        chunk(StreamChunk { event: Some(ev(kind, "resultado", format!("{} turnos · {secs:.0}s{cost}", o["num_turns"].as_u64().unwrap_or(0)))), ..Default::default() });
+                        chunk(StreamChunk { event: Some(ev(kind, &crate::i18n::tr("resultado"), crate::i18n::trf("{n} turnos · {x}", &[("n", &o["num_turns"].as_u64().unwrap_or(0).to_string()), ("x", &format!("{secs:.0}s{cost}"))]))), ..Default::default() });
                     }
                     "system" if o["subtype"] == "init" => {
                         chunk(StreamChunk { session_id: o["session_id"].as_str().map(String::from), ..Default::default() });
@@ -153,7 +155,7 @@ pub fn run(stream_id: String, prompt: String, cwd: String, opts: RunOpts, emit: 
                 chunk(StreamChunk { needs_login: Some(profile.clone()), done: Some(true), ..Default::default() });
                 return;
             }
-            Ok(s) => Some(if err.trim().is_empty() { format!("o agente terminou com erro (código {})", s.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into())) } else { err.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect() }),
+            Ok(s) => Some(if err.trim().is_empty() { crate::i18n::trf("o agente terminou com erro (código {x})", &[("x", &s.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into()))]) } else { err.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect() }),
             Err(e) => Some(e.to_string()),
         };
         chunk(StreamChunk { done: Some(true), error, ..Default::default() });
@@ -165,7 +167,7 @@ pub fn run(stream_id: String, prompt: String, cwd: String, opts: RunOpts, emit: 
 pub fn login(profile: Option<String>, done: impl Fn(bool, String) + Send + 'static) {
     std::thread::spawn(move || {
         let Some(exe) = find_claude() else {
-            done(false, "Claude Code CLI não encontrado".into());
+            done(false, crate::i18n::tr("Claude Code CLI não encontrado"));
             return;
         };
         let (name, dir) = profile_dir(profile.as_deref());

@@ -6,6 +6,7 @@ mod agent;
 mod catalog;
 mod chat;
 mod hud;
+mod i18n;
 mod llm;
 mod memory;
 mod remote;
@@ -74,10 +75,22 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             ok(store::key_status())
         }
 
-        "settings:get" => ok(store::settings()),
+        "settings:get" => {
+            // regra pronta aparece no idioma atual
+            let mut st = store::settings();
+            if sysrule::is_stock(&st.system_rule) {
+                st.system_rule = sysrule::default_for(&st).to_string();
+            }
+            ok(st)
+        }
         "settings:set" => {
             let before = store::settings();
-            let after = store::patch_settings(a["patch"].clone());
+            let mut after = store::patch_settings(a["patch"].clone());
+            // a regra pronta acompanha o idioma (uma personalizada não é tocada)
+            if before.language != after.language && sysrule::is_stock(&after.system_rule) {
+                let rule = sysrule::default_for(&after).to_string();
+                after = store::patch_settings(json!({ "systemRule": rule }));
+            }
             if before.remote_port != after.remote_port || before.remote_bind != after.remote_bind || before.remote_enabled != after.remote_enabled {
                 remote::start();
             }
@@ -198,7 +211,7 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             // novo perfil do Claude Code: ~/.claude-<nome>; o login abre no navegador (claude auth login)
             let name = util::slugify(&s(&a, "name"));
             if name.is_empty() {
-                return Err("dê um nome à conta (ex.: trabalho)".into());
+                return Err(crate::i18n::tr("dê um nome à conta (ex.: trabalho)"));
             }
             let dir = util::home().join(format!(".claude-{name}"));
             std::fs::create_dir_all(dir.join("projects")).map_err(|e| e.to_string())?;
@@ -235,18 +248,32 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
         "remote:hooks" => ok(remote::set_hooks(a["install"].as_bool().unwrap_or(true))?),
         "remote:tailscale" => ok(remote::tailscale_serve(a["on"].as_bool().unwrap_or(true))?),
 
+        "file:preview" => {
+            // painel de arquivos do chat: texto (até 1,5 MB) ou aviso de binário
+            let p = std::path::PathBuf::from(s(&a, "path"));
+            let meta = std::fs::metadata(&p).map_err(|_| crate::i18n::tr("arquivo não encontrado (pode ter sido movido ou apagado)"))?;
+            if !meta.is_file() {
+                return Err(crate::i18n::tr("não é um arquivo"));
+            }
+            let max = 1_500_000usize;
+            let mut buf = vec![];
+            use std::io::Read;
+            std::fs::File::open(&p).and_then(|f| f.take(max as u64).read_to_end(&mut buf)).map_err(|e| e.to_string())?;
+            let binary = buf.iter().take(8000).any(|b| *b == 0);
+            ok(json!({ "size": meta.len(), "binary": binary, "truncated": meta.len() as usize > max, "text": if binary { Value::Null } else { Value::String(String::from_utf8_lossy(&buf).into_owned()) } }))
+        }
         "file:read" => {
             let p = s(&a, "path");
             let lower = p.to_lowercase();
             if !(lower.ends_with(".md") || lower.ends_with(".json") || lower.ends_with(".toml") || lower.ends_with(".txt")) {
-                return Err("tipo não suportado".into());
+                return Err(crate::i18n::tr("tipo não suportado"));
             }
-            util::read_text(std::path::Path::new(&p), 2_000_000).map(Value::String).ok_or("não foi possível ler".into())
+            util::read_text(std::path::Path::new(&p), 2_000_000).map(Value::String).ok_or(crate::i18n::tr("não foi possível ler"))
         }
         "file:write" => {
             let p = s(&a, "path");
             if !p.to_lowercase().ends_with(".md") {
-                return Err("só arquivos .md podem ser editados".into());
+                return Err(crate::i18n::tr("só arquivos .md podem ser editados"));
             }
             std::fs::write(&p, s(&a, "content")).map_err(|e| e.to_string())?;
             ok(true)
@@ -254,7 +281,7 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
         "shell:openPath" => {
             let p = s(&a, "path");
             if !in_home(&p) && !std::path::Path::new(&p).exists() {
-                return Err("caminho inválido".into());
+                return Err(crate::i18n::tr("caminho inválido"));
             }
             tauri_plugin_opener::open_path(&p, None::<&str>).map_err(|e| e.to_string())?;
             ok(true)
@@ -266,14 +293,14 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
         "shell:openExternal" => {
             let u = s(&a, "url");
             if !(u.starts_with("https://") || u.starts_with("http://")) {
-                return Err("url inválida".into());
+                return Err(crate::i18n::tr("url inválida"));
             }
             tauri_plugin_opener::open_url(&u, None::<&str>).map_err(|e| e.to_string())?;
             ok(true)
         }
         "dialog:pickFolder" => {
             use tauri_plugin_dialog::DialogExt;
-            let app = APP.get().ok_or("app indisponível")?;
+            let app = APP.get().ok_or_else(|| crate::i18n::tr("app indisponível"))?;
             let r = app.dialog().file().blocking_pick_folder();
             ok(r.map(|p| p.to_string()))
         }

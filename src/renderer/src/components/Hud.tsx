@@ -3,6 +3,7 @@ import { on } from '../api'
 import { useApp } from '../store'
 import { applyTheme, KIND_GLYPH } from '../theme'
 import type { Activation } from '@shared/types'
+import { t } from '../i18n'
 
 type Item = Activation & { key: string; bye?: boolean }
 
@@ -39,6 +40,7 @@ export function useActivations() {
   return items
 }
 
+// verbos curtos em português (chaves de tradução); t() na hora de mostrar
 const VERB: Record<string, string> = {
   skill: 'usou',
   rule: 'seguiu',
@@ -56,7 +58,7 @@ function short(a: Activation) {
 export function Notice({ a, demo }: { a: Item; demo?: boolean }) {
   return (
     <div className={'notice' + (a.bye ? ' bye' : '') + (demo ? ' demo' : '')} title={[a.repo, a.detail].filter(Boolean).join(' · ')}>
-      {KIND_GLYPH[a.kind] ?? '·'} {VERB[a.kind] ?? a.kind} {short(a)}
+      {KIND_GLYPH[a.kind] ?? '·'} {VERB[a.kind] ? t(VERB[a.kind]) : a.kind} {short(a)}
     </div>
   )
 }

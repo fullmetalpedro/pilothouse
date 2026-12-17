@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { call, on } from './api'
 import type { Snapshot, Settings, Activation } from '@shared/types'
 import { applyTheme } from './theme'
+import { setLang } from './i18n'
 
 export type Page = 'agents' | 'tasks' | 'memory' | 'library' | 'routines' | 'connections' | 'transcripts' | 'settings'
 
@@ -50,6 +51,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     call<Settings>('settings:get').then(async (s) => {
       setS(s)
       applyTheme(s.theme ?? 'dark')
+      setLang(s.language ?? 'auto')
       if (!s.tourDone) setTimeout(() => setTour('main'), 900)
       // detecta a org do Azure DevOps sozinho (MCP do Claude Code) na primeira vez
       if (!s.ado.org) {
@@ -76,6 +78,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const s = await call<Settings>('settings:set', { patch })
       setS(s)
       if (patch.theme) applyTheme(s.theme)
+      if (patch.language) setLang(s.language)
     } catch (e) {
       toast(String(e), true)
     }

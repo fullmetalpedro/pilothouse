@@ -16,6 +16,17 @@ pub struct ChatItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub ts: String,
+    /// arquivo que a ação tocou (Read/Edit/Write…)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// "read" | "edit" | "write"
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub op: Option<&'static str>,
+    /// trecho antes/depois de uma edição (cortado), para o painel de arquivos
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub old: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub new: Option<String>,
 }
 
 const MAX_ITEMS: usize = 600;
@@ -51,7 +62,26 @@ fn tool_item(name: &str, input: &Value, ts: &str) -> ChatItem {
         .or_else(|| input.as_str())
         .unwrap_or("");
     let detail = if kind == "skill" { String::new() } else { clip(detail, 140) };
-    ChatItem { role: "tool", text: detail, kind: Some(kind), name: Some(label), ts: ts.into() }
+    let path = ["file_path", "notebook_path"].iter().find_map(|k| input[*k].as_str()).or_else(|| if name == "Read" || name == "Write" || name == "Edit" { input["path"].as_str() } else { None }).map(String::from);
+    let op: Option<&'static str> = match name {
+        "Edit" | "MultiEdit" | "NotebookEdit" | "apply_patch" => Some("edit"),
+        "Write" => Some("write"),
+        "Read" | "NotebookRead" => Some("read"),
+        _ => None,
+    }
+    .filter(|_| path.is_some());
+    let cut = |s: &str| if s.len() > 6000 { s.chars().take(6000).collect::<String>() + "\n…" } else { s.to_string() };
+    let (old, new) = match name {
+        "Edit" => (input["old_string"].as_str().map(cut), input["new_string"].as_str().map(cut)),
+        "MultiEdit" => {
+            let e = input["edits"].as_array().cloned().unwrap_or_default();
+            let j = |k: &str| e.iter().filter_map(|x| x[k].as_str()).collect::<Vec<_>>().join("\n⋯\n");
+            (Some(cut(&j("old_string"))), Some(cut(&j("new_string"))))
+        }
+        "Write" => (None, input["content"].as_str().map(cut)),
+        _ => (None, None),
+    };
+    ChatItem { role: "tool", text: detail, kind: Some(kind), name: Some(label), ts: ts.into(), path, op, old, new }
 }
 
 fn push_text(out: &mut Vec<ChatItem>, role: &'static str, text: &str, ts: &str) {
@@ -70,7 +100,7 @@ fn push_text(out: &mut Vec<ChatItem>, role: &'static str, text: &str, ts: &str) 
             }
         }
     }
-    out.push(ChatItem { role, text: t.to_string(), kind: None, name: None, ts: ts.into() });
+    out.push(ChatItem { role, text: t.to_string(), kind: None, name: None, ts: ts.into(), path: None, op: None, old: None, new: None });
 }
 
 pub fn messages(file: &str) -> Vec<ChatItem> {

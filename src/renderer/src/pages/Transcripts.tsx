@@ -4,6 +4,7 @@ import { useApp, useLoad } from '../store'
 import { call } from '../api'
 import { Empty, PageHead, Switch } from '../components/ui'
 import { ago } from '../util'
+import { t, tn, locale } from '../i18n'
 import type { Transcript } from '@shared/types'
 
 export function TranscriptsPage() {
@@ -12,15 +13,15 @@ export function TranscriptsPage() {
   const [q, setQ] = useState('')
   const [src, setSrc] = useState<'all' | Transcript['source']>('all')
   const [busy, setBusy] = useState(false)
-  const items = useMemo(() => (list.data ?? []).filter((t) => (src === 'all' || t.source === src) && (!q || t.text.toLowerCase().includes(q.toLowerCase()))), [list.data, q, src])
-  const words = (list.data ?? []).reduce((a, t) => a + t.words, 0)
-  const inMem = (list.data ?? []).filter((t) => t.inMemory).length
+  const items = useMemo(() => (list.data ?? []).filter((x) => (src === 'all' || x.source === src) && (!q || x.text.toLowerCase().includes(q.toLowerCase()))), [list.data, q, src])
+  const words = (list.data ?? []).reduce((a, x) => a + x.words, 0)
+  const inMem = (list.data ?? []).filter((x) => x.inMemory).length
 
   const importer = async (cmd: string, label: string) => {
     setBusy(true)
     try {
       const r = await call<{ imported: number }>(cmd)
-      toast(`${label}: ${r.imported} novas transcrições`)
+      toast(tn(r.imported, '{label}: {n} nova transcrição', '{label}: {n} novas transcrições', { label }))
       await list.reload()
     } catch (e) {
       toast(String(e), true)
@@ -32,9 +33,9 @@ export function TranscriptsPage() {
   // agrupa por dia
   const days = useMemo(() => {
     const m = new Map<string, Transcript[]>()
-    for (const t of items.slice(0, 400)) {
-      const d = new Date(t.ts).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
-      m.set(d, [...(m.get(d) ?? []), t])
+    for (const x of items.slice(0, 400)) {
+      const d = new Date(x.ts).toLocaleDateString(locale(), { weekday: 'long', day: '2-digit', month: 'long' })
+      m.set(d, [...(m.get(d) ?? []), x])
     }
     return [...m.entries()]
   }, [items])
@@ -42,12 +43,12 @@ export function TranscriptsPage() {
   return (
     <div className="page">
       <div data-tour="tr-head">
-      <PageHead eyebrow="Voz → memória" title="Transcrições" sub="Ditados do Wispr Flow, de uma pasta sua e da barra de digitação, agrupados por dia na memória e ligados ao repo e à task que mencionam.">
+      <PageHead eyebrow={t('Voz → memória')} title={t('Transcrições')} sub={t('Ditados do Wispr Flow, de uma pasta sua e da barra de digitação, agrupados por dia na memória e ligados ao repo e à task que mencionam.')}>
         <button className="btn" disabled={busy} onClick={() => void importer('transcripts:importWispr', 'Wispr Flow')}>
-          <Download size={13} /> importar Wispr
+          <Download size={13} /> {t('importar Wispr')}
         </button>
-        <button className="btn" disabled={busy || !settings?.transcriptFolder} onClick={() => void importer('transcripts:importFolder', 'Pasta')}>
-          <FolderOpen size={13} /> ler pasta
+        <button className="btn" disabled={busy || !settings?.transcriptFolder} onClick={() => void importer('transcripts:importFolder', t('Pasta'))}>
+          <FolderOpen size={13} /> {t('ler pasta')}
         </button>
       </PageHead>
       </div>
@@ -55,15 +56,15 @@ export function TranscriptsPage() {
       <div className="stats" style={{ marginBottom: 16 }}>
         <div className="stat">
           <div className="v">{list.data?.length ?? '–'}</div>
-          <div className="l">transcrições</div>
+          <div className="l">{t('transcrições')}</div>
         </div>
         <div className="stat">
-          <div className="v">{words.toLocaleString('pt-BR')}</div>
-          <div className="l">palavras</div>
+          <div className="v">{words.toLocaleString(locale())}</div>
+          <div className="l">{t('palavras')}</div>
         </div>
         <div className="stat">
           <div className="v">{inMem}</div>
-          <div className="l">na memória</div>
+          <div className="l">{t('na memória')}</div>
         </div>
       </div>
 
@@ -71,21 +72,21 @@ export function TranscriptsPage() {
         <div className="grid3">
           <div className="col gap4">
             <div className="row" style={{ fontSize: 12.5 }}>
-              <Switch on={!!settings?.wisprAutoImport} onChange={(v) => void setSettings({ wisprAutoImport: v })} /> importar Wispr Flow automaticamente
+              <Switch on={!!settings?.wisprAutoImport} onChange={(v) => void setSettings({ wisprAutoImport: v })} /> {t('importar Wispr Flow automaticamente')}
             </div>
-            <span className="muted" style={{ fontSize: 11.5 }}>Lê o banco local do Wispr Flow (somente leitura) a cada minuto.</span>
+            <span className="muted" style={{ fontSize: 11.5 }}>{t('Lê o banco local do Wispr Flow (somente leitura) a cada minuto.')}</span>
           </div>
           <div className="col gap4">
             <div className="row" style={{ fontSize: 12.5 }}>
-              mínimo de
+              {t('mínimo de')}
               <input className="input" type="number" min={1} style={{ width: 70 }} value={settings?.wisprMinWords ?? 12} onChange={(e) => void setSettings({ wisprMinWords: Math.max(1, Number(e.target.value) || 1) })} />
-              palavras
+              {t('palavras')}
             </div>
-            <span className="muted" style={{ fontSize: 11.5 }}>Ditados curtos (comandos, respostas rápidas) ficam de fora.</span>
+            <span className="muted" style={{ fontSize: 11.5 }}>{t('Ditados curtos (comandos, respostas rápidas) ficam de fora.')}</span>
           </div>
           <div className="col gap4">
             <div className="row" style={{ fontSize: 12.5 }}>
-              <span className="mono ellipsis grow" title={settings?.transcriptFolder ?? ''}>{settings?.transcriptFolder ?? 'nenhuma pasta'}</span>
+              <span className="mono ellipsis grow" title={settings?.transcriptFolder ?? ''}>{settings?.transcriptFolder ?? t('nenhuma pasta')}</span>
               <button
                 className="btn sm"
                 onClick={async () => {
@@ -93,10 +94,10 @@ export function TranscriptsPage() {
                   if (p) void setSettings({ transcriptFolder: p })
                 }}
               >
-                escolher
+                {t('escolher')}
               </button>
             </div>
-            <span className="muted" style={{ fontSize: 11.5 }}>.txt .md .vtt .srt .json de qualquer ferramenta sua; lida a cada 20s.</span>
+            <span className="muted" style={{ fontSize: 11.5 }}>{t('.txt .md .vtt .srt .json de qualquer ferramenta sua; lida a cada 20s.')}</span>
           </div>
         </div>
       </div>
@@ -104,11 +105,11 @@ export function TranscriptsPage() {
       <div className="row" style={{ marginBottom: 12 }}>
         <div className="row grow" style={{ position: 'relative' }}>
           <Search size={13} style={{ position: 'absolute', left: 10, color: 'var(--ink-3)' }} />
-          <input className="input" style={{ paddingLeft: 30 }} placeholder="buscar no que você ditou…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input" style={{ paddingLeft: 30 }} placeholder={t('buscar no que você ditou…')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         {(['all', 'wispr', 'folder', 'composer'] as const).map((s) => (
           <span key={s} className={'chip click' + (src === s ? ' on' : '')} onClick={() => setSrc(s)}>
-            {s === 'all' ? 'todas' : s === 'wispr' ? 'Wispr Flow' : s === 'folder' ? 'pasta' : 'barra'}
+            {s === 'all' ? t('todas') : s === 'wispr' ? 'Wispr Flow' : s === 'folder' ? t('pasta') : t('barra')}
           </span>
         ))}
       </div>
@@ -117,46 +118,46 @@ export function TranscriptsPage() {
       {items.length === 0 ? (
         <Empty>
           <AudioLines size={20} />
-          <div>Nenhuma transcrição {q ? 'encontrada' : 'ainda'}. Use o Wispr Flow, aponte uma pasta ou dite pela barra (modo nota).</div>
+          <div>{q ? t('Nenhuma transcrição encontrada.') : t('Nenhuma transcrição ainda.')} {t('Use o Wispr Flow, aponte uma pasta ou dite pela barra (modo nota).')}</div>
         </Empty>
       ) : (
         days.map(([d, ts]) => (
           <div key={d} style={{ marginBottom: 18 }}>
             <div className="eyebrow" style={{ marginBottom: 8 }}>{d}</div>
             <div className="card">
-              {ts.map((t) => (
-                <div key={t.id} className="list-row" style={{ alignItems: 'flex-start', cursor: 'default' }}>
+              {ts.map((x) => (
+                <div key={x.id} className="list-row" style={{ alignItems: 'flex-start', cursor: 'default' }}>
                   <span className="mono muted" style={{ fontSize: 11, width: 44, flexShrink: 0, paddingTop: 2 }}>
-                    {new Date(t.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                    {new Date(x.ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
                   </span>
                   <div className="grow" style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, lineHeight: 1.5 }}>{t.text}</div>
+                    <div style={{ fontSize: 13, lineHeight: 1.5 }}>{x.text}</div>
                     <div className="row wrap gap4" style={{ marginTop: 6 }}>
-                      <span className="chip" style={{ height: 18, fontSize: 10 }}>{t.source === 'wispr' ? 'Wispr' : t.source}</span>
-                      {t.app && <span className="chip" style={{ height: 18, fontSize: 10 }}>{t.app}</span>}
-                      {t.repo && <span className="chip k-rule" style={{ height: 18, fontSize: 10 }}>{t.repo}</span>}
-                      {t.task && <span className="chip task" style={{ height: 18, fontSize: 10 }}>{t.task}</span>}
-                      <span className="muted mono" style={{ fontSize: 10.5 }}>{t.words} palavras · {ago(t.ts)}</span>
+                      <span className="chip" style={{ height: 18, fontSize: 10 }}>{x.source === 'wispr' ? 'Wispr' : x.source === 'folder' ? t('pasta') : t('barra')}</span>
+                      {x.app && <span className="chip" style={{ height: 18, fontSize: 10 }}>{x.app}</span>}
+                      {x.repo && <span className="chip k-rule" style={{ height: 18, fontSize: 10 }}>{x.repo}</span>}
+                      {x.task && <span className="chip task" style={{ height: 18, fontSize: 10 }}>{x.task === 'geral' ? t('geral') : x.task}</span>}
+                      <span className="muted mono" style={{ fontSize: 10.5 }}>{tn(x.words, '{n} palavra', '{n} palavras')} · {ago(x.ts)}</span>
                     </div>
                   </div>
-                  {t.inMemory ? (
-                    <span className="chip k-memory" title="já está na memória">
-                      <Check size={11} /> memória
+                  {x.inMemory ? (
+                    <span className="chip k-memory" title={t('já está na memória')}>
+                      <Check size={11} /> {t('memória')}
                     </span>
                   ) : (
                     <button
                       className="btn sm"
                       onClick={async () => {
                         try {
-                          await call('transcripts:toMemory', { id: t.id })
-                          toast('Enviado para a memória')
+                          await call('transcripts:toMemory', { id: x.id })
+                          toast(t('Enviado para a memória'))
                           await list.reload()
                         } catch (e) {
                           toast(String(e), true)
                         }
                       }}
                     >
-                      <Brain size={12} /> memória
+                      <Brain size={12} /> {t('memória')}
                     </button>
                   )}
                 </div>

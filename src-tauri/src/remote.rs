@@ -385,7 +385,7 @@ fn tailscale() -> Value {
 }
 
 pub fn tailscale_serve(on: bool) -> Result<String, String> {
-    let exe = tailscale_exe().ok_or("Tailscale não está instalado.")?;
+    let exe = tailscale_exe().ok_or_else(|| crate::i18n::tr("Tailscale não está instalado."))?;
     let port = store::settings().remote_port.to_string();
     let args: Vec<&str> = if on { vec!["serve", "--bg", &port] } else { vec!["serve", "--https=443", "off"] };
     let o = command(&exe).args(&args).output().map_err(|e| e.to_string())?;
@@ -412,7 +412,7 @@ pub fn hooks_installed() -> bool {
 pub fn set_hooks(install: bool) -> Result<bool, String> {
     let file = claude_dir().join("settings.json");
     let raw = std::fs::read_to_string(&file).unwrap_or_else(|_| "{}".into());
-    let mut s: Value = serde_json::from_str(raw.trim_start_matches('\u{feff}')).map_err(|e| format!("settings.json inválido: {e}"))?;
+    let mut s: Value = serde_json::from_str(raw.trim_start_matches('\u{feff}')).map_err(|e| crate::i18n::trf("settings.json inválido: {x}", &[("x", &e.to_string())]))?;
     let bak = claude_dir().join("settings.json.pilothouse.bak");
     if !bak.exists() {
         let _ = std::fs::write(&bak, &raw);

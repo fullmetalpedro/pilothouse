@@ -45,8 +45,8 @@ fn claude_memories() -> Vec<MemoryItem> {
                 id: format!("claude:{}", path_str(&f.path)),
                 agent: "claude-code".into(),
                 scope: label.clone(),
-                title: if is_index { format!("Índice · {label}") } else { meta.get("name").filter(|s| !s.is_empty()).cloned().unwrap_or_else(|| f.name.trim_end_matches(".md").into()) },
-                description: meta.get("description").cloned().unwrap_or_else(|| if is_index { "Índice carregado em toda sessão deste projeto".into() } else { String::new() }),
+                title: if is_index { crate::i18n::trf("Índice · {x}", &[("x", &label)]) } else { meta.get("name").filter(|s| !s.is_empty()).cloned().unwrap_or_else(|| f.name.trim_end_matches(".md").into()) },
+                description: meta.get("description").cloned().unwrap_or_else(|| if is_index { crate::i18n::tr("Índice carregado em toda sessão deste projeto") } else { String::new() }),
                 path: Some(path_str(&f.path)),
                 content: if is_index { md.clone() } else { body },
                 modified: iso(mtime_ms(&f.path).unwrap_or(0)),
@@ -58,7 +58,7 @@ fn claude_memories() -> Vec<MemoryItem> {
     }
     let g = claude_dir().join("CLAUDE.md");
     if let Some(md) = read_text(&g, 2_000_000) {
-        out.push(MemoryItem { id: format!("claude:{}", path_str(&g)), agent: "claude-code".into(), scope: "global".into(), title: "CLAUDE.md global".into(), description: "Instruções carregadas em todas as sessões".into(), path: Some(path_str(&g)), content: md, modified: iso(mtime_ms(&g).unwrap_or(0)), editable: true, kind: "rules".into(), tags: vec!["global".into()] });
+        out.push(MemoryItem { id: format!("claude:{}", path_str(&g)), agent: "claude-code".into(), scope: "global".into(), title: crate::i18n::tr("CLAUDE.md global"), description: crate::i18n::tr("Instruções carregadas em todas as sessões"), path: Some(path_str(&g)), content: md, modified: iso(mtime_ms(&g).unwrap_or(0)), editable: true, kind: "rules".into(), tags: vec!["global".into()] });
     }
     out
 }
@@ -90,7 +90,7 @@ fn codex_memories() -> Vec<MemoryItem> {
 fn gemini_memories() -> Vec<MemoryItem> {
     let g = gemini_dir().join("GEMINI.md");
     let Some(md) = read_text(&g, 2_000_000) else { return vec![] };
-    vec![MemoryItem { id: format!("gemini:{}", path_str(&g)), agent: "gemini".into(), scope: "global".into(), title: "GEMINI.md".into(), description: "Memória/instruções globais do Gemini CLI (inclui \"Gemini Added Memories\")".into(), path: Some(path_str(&g)), content: md, modified: iso(mtime_ms(&g).unwrap_or(0)), editable: true, kind: "rules".into(), tags: vec!["gemini".into()] }]
+    vec![MemoryItem { id: format!("gemini:{}", path_str(&g)), agent: "gemini".into(), scope: "global".into(), title: "GEMINI.md".into(), description: crate::i18n::tr("Memória/instruções globais do Gemini CLI (inclui \"Gemini Added Memories\")"), path: Some(path_str(&g)), content: md, modified: iso(mtime_ms(&g).unwrap_or(0)), editable: true, kind: "rules".into(), tags: vec!["gemini".into()] }]
 }
 
 pub fn list() -> Vec<MemoryItem> {
@@ -105,7 +105,7 @@ pub fn list() -> Vec<MemoryItem> {
 pub fn save(item: MemoryItem) -> Result<MemoryItem, String> {
     if let (Some(p), false) = (&item.path, item.id.starts_with("pilothouse:") || item.id.is_empty()) {
         if !p.to_lowercase().ends_with(".md") && !p.to_lowercase().ends_with(".txt") {
-            return Err("só arquivos .md/.txt".into());
+            return Err(crate::i18n::tr("só arquivos .md/.txt"));
         }
         let content = if item.kind != "index" && item.kind != "rules" && item.agent == "claude-code" {
             // preserva o front-matter original e troca só o corpo
@@ -164,7 +164,7 @@ pub fn save(item: MemoryItem) -> Result<MemoryItem, String> {
 #[cfg(not(windows))]
 pub fn trash(path: &str) -> Result<(), String> {
     let p = std::path::Path::new(path);
-    let name = p.file_name().ok_or("caminho inválido")?.to_string_lossy().into_owned();
+    let name = p.file_name().ok_or_else(|| crate::i18n::tr("caminho inválido"))?.to_string_lossy().into_owned();
     let bin = home().join(".Trash");
     std::fs::create_dir_all(&bin).map_err(|e| e.to_string())?;
     let mut dest = bin.join(&name);
@@ -179,7 +179,7 @@ pub fn trash(path: &str) -> Result<(), String> {
     let p = path.replace('\'', "''");
     let ps = format!("Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('{p}','OnlyErrorDialogs','SendToRecycleBin')");
     let st = command("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &ps]).status().map_err(|e| e.to_string())?;
-    if st.success() { Ok(()) } else { Err("não foi possível mover para a Lixeira".into()) }
+    if st.success() { Ok(()) } else { Err(crate::i18n::tr("não foi possível mover para a Lixeira")) }
 }
 
 pub fn delete(id: &str, path: Option<String>) -> Result<bool, String> {
@@ -195,7 +195,7 @@ pub fn delete(id: &str, path: Option<String>) -> Result<bool, String> {
 }
 
 pub fn export_to_claude(id: &str, project_dir: &str) -> Result<String, String> {
-    let m = store::memories().into_iter().find(|m| m.id == id).ok_or("memória não encontrada")?;
+    let m = store::memories().into_iter().find(|m| m.id == id).ok_or_else(|| crate::i18n::tr("memória não encontrada"))?;
     let mem = PathBuf::from(project_dir).join("memory");
     fs::create_dir_all(&mem).map_err(|e| e.to_string())?;
     let slug: String = slugify(&m.title).chars().take(50).collect();

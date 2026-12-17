@@ -19,21 +19,21 @@ pub fn save_skill(name: &str, description: &str, body: &str, scope: &str, path: 
             let base = if scope == "user" { claude_dir().join("skills") } else { PathBuf::from(scope).join(".claude").join("skills") };
             let dir = base.join(slugify(name));
             if dir.join("SKILL.md").exists() {
-                return Err(format!("Já existe uma skill \"{}\" nesse escopo.", slugify(name)));
+                return Err(crate::i18n::trf("Já existe uma skill \"{x}\" nesse escopo.", &[("x", &slugify(name))]));
             }
             fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
             dir.join("SKILL.md")
         }
     };
     if file.file_name().map(|n| n != "SKILL.md").unwrap_or(true) {
-        return Err("caminho inválido para skill".into());
+        return Err(crate::i18n::tr("caminho inválido para skill"));
     }
     fs::write(&file, skill_template(name, description, body)).map_err(|e| e.to_string())?;
     Ok(path_str(&file))
 }
 
 pub fn read_skill(path: &str) -> Result<Value, String> {
-    let md = read_text(&PathBuf::from(path), 2_000_000).ok_or("não encontrada")?;
+    let md = read_text(&PathBuf::from(path), 2_000_000).ok_or_else(|| crate::i18n::tr("não encontrada"))?;
     let (meta, body) = front_matter(&md);
     let dir = PathBuf::from(path).parent().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     Ok(json!({ "name": meta.get("name").cloned().unwrap_or(dir), "description": meta.get("description").cloned().unwrap_or_default(), "body": body, "raw": md }))
@@ -42,9 +42,9 @@ pub fn read_skill(path: &str) -> Result<Value, String> {
 pub fn delete_skill(path: &str) -> Result<(), String> {
     let p = PathBuf::from(path);
     if p.file_name().map(|n| n != "SKILL.md").unwrap_or(true) {
-        return Err("caminho inválido".into());
+        return Err(crate::i18n::tr("caminho inválido"));
     }
-    crate::memory::trash(&path_str(p.parent().ok_or("caminho inválido")?))
+    crate::memory::trash(&path_str(p.parent().ok_or_else(|| crate::i18n::tr("caminho inválido"))?))
 }
 
 pub fn upsert_rule(r: LibraryRule) -> LibraryRule {
@@ -153,7 +153,7 @@ pub fn create_rule_file(target: &str, name: &str, body: &str) -> Result<String, 
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join(format!("{}.md", slugify(name)));
     if file.exists() {
-        return Err("Já existe uma regra com esse nome.".into());
+        return Err(crate::i18n::tr("Já existe uma regra com esse nome."));
     }
     fs::write(&file, body).map_err(|e| e.to_string())?;
     Ok(path_str(&file))
@@ -162,7 +162,7 @@ pub fn create_rule_file(target: &str, name: &str, body: &str) -> Result<String, 
 pub fn ensure_claude_md(target: &str) -> Result<String, String> {
     let file = if target == "global" { claude_dir().join("CLAUDE.md") } else { PathBuf::from(target).join("CLAUDE.md") };
     if !file.exists() {
-        let title = if target == "global" { "Instruções globais".to_string() } else { file_name(target) };
+        let title = if target == "global" { crate::i18n::tr("Instruções globais") } else { file_name(target) };
         fs::write(&file, format!("# {title}\n\n")).map_err(|e| e.to_string())?;
     }
     Ok(path_str(&file))

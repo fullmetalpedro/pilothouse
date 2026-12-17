@@ -249,6 +249,7 @@ export interface Settings {
   toursSeen: string[]
   systemRule: string
   systemRuleEnabled: boolean
+  language: 'auto' | 'pt' | 'en' | 'fr'
 }
 
 export interface Snapshot {

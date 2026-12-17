@@ -89,7 +89,7 @@ pub fn run_now(id: &str) -> bool {
                 r.runs += 1;
             });
             if let Some((_, notify)) = HOOKS.get() {
-                notify(&format!("Rotina {}: {name}", if ok { "concluída" } else { "falhou" }), &clip(if text.trim().is_empty() { err.as_deref().unwrap_or("") } else { &text }, 180));
+                notify(&crate::i18n::trf(if ok { "Rotina concluída: {x}" } else { "Rotina falhou: {x}" }, &[("x", &name)]), &clip(if text.trim().is_empty() { err.as_deref().unwrap_or("") } else { &text }, 180));
             }
         }
     });

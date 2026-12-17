@@ -6,11 +6,15 @@ import { Empty, Field, Modal } from '../components/ui'
 import { ago, short, AGENT_LABEL } from '../util'
 import type { MemoryItem } from '@shared/types'
 import { TRASH } from '../os'
+import { t } from '../i18n'
 
 const SOURCE: Record<string, string> = { pilothouse: 'Suas notas e ditados', 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini' }
 const ORDER = ['pilothouse', 'claude-code', 'codex', 'gemini']
 
 const TYPE_LABEL: Record<string, string> = { user: 'usuário', feedback: 'feedback', project: 'projeto', reference: 'referência', transcript: 'transcrição', note: 'nota', index: 'índice', rules: 'instruções' }
+
+const sourceLabel = (a: string) => (SOURCE[a] ? t(SOURCE[a]) : a)
+const typeLabel = (k: string) => (TYPE_LABEL[k] ? t(TYPE_LABEL[k]) : k)
 
 export function MemoryPage() {
   const { snap, toast } = useApp()
@@ -46,7 +50,7 @@ export function MemoryPage() {
     if (!draft) return
     try {
       const out = await call<MemoryItem>('memory:save', { item: draft })
-      toast('Memória salva')
+      toast(t('Memória salva'))
       await mem.reload()
       setSel(out.id)
     } catch (e) {
@@ -61,7 +65,7 @@ export function MemoryPage() {
           <div className="left-head">
             <div className="row">
               <Brain size={16} />
-              <b className="h2">Memória</b>
+              <b className="h2">{t('Memória')}</b>
               <span className="grow" />
               <button
                 className="btn sm primary"
@@ -71,19 +75,19 @@ export function MemoryPage() {
                   setDraft({ id: '', agent: 'pilothouse', scope: 'global', title: '', description: '', path: null, content: '', modified: '', editable: true, type: 'note', tags: [] })
                 }}
               >
-                <Plus size={12} /> nova
+                <Plus size={12} /> {t('nova')}
               </button>
             </div>
             <div className="row" style={{ position: 'relative' }} data-tour="mem-filter">
               <Search size={13} style={{ position: 'absolute', left: 10, color: 'var(--ink-3)' }} />
-              <input className="input" style={{ paddingLeft: 30 }} placeholder="buscar na memória…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="input" style={{ paddingLeft: 30 }} placeholder={t('buscar na memória…')} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <div className="row">
               <select className="select" value={agent} onChange={(e) => setAgent(e.target.value)}>
-                <option value="all">de todos os lugares ({(mem.data ?? []).length})</option>
+                <option value="all">{t('de todos os lugares ({n})', { n: (mem.data ?? []).length })}</option>
                 {(['pilothouse', 'claude-code', 'codex', 'gemini'] as const).filter((a) => counts[a]).map((a) => (
                   <option key={a} value={a}>
-                    {SOURCE[a]} ({counts[a]})
+                    {sourceLabel(a)} ({counts[a]})
                   </option>
                 ))}
               </select>
@@ -92,12 +96,12 @@ export function MemoryPage() {
           <div className="left-list" data-tour="mem-list">
             {list.map((m, i) => (
               <div key={m.id}>
-              {(i === 0 || list[i - 1].agent !== m.agent) && <div className="list-group">{SOURCE[m.agent] ?? m.agent}</div>}
+              {(i === 0 || list[i - 1].agent !== m.agent) && <div className="list-group">{sourceLabel(m.agent)}</div>}
               <div key={m.id} className={'list-row' + (sel === m.id ? ' active' : '')} style={{ alignItems: 'flex-start' }} onClick={() => setSel(m.id)}>
                 <div className="grow">
                   <div className="row gap4">
                     <span className="chip k-memory" style={{ height: 18, fontSize: 10 }}>
-                      {TYPE_LABEL[m.type] ?? m.type}
+                      {typeLabel(m.type)}
                     </span>
                     <span className="grow" />
                     <span className="muted mono" style={{ fontSize: 10.5 }}>
@@ -117,7 +121,7 @@ export function MemoryPage() {
               </div>
               </div>
             ))}
-            {list.length === 0 && <div className="muted" style={{ padding: 16 }}>{mem.loading ? 'lendo memórias…' : 'Nada encontrado.'}</div>}
+            {list.length === 0 && <div className="muted" style={{ padding: 16 }}>{mem.loading ? t('lendo memórias…') : t('Nada encontrado.')}</div>}
           </div>
         </div>
 
@@ -125,37 +129,37 @@ export function MemoryPage() {
           {!draft ? (
             <div className="col gap16">
               <div>
-                <div className="eyebrow">memória</div>
+                <div className="eyebrow">{t('memória')}</div>
                 <h1 className="h1" style={{ marginTop: 6 }}>
-                  O que suas IAs lembram
+                  {t('O que suas IAs lembram')}
                 </h1>
                 <p className="muted" style={{ maxWidth: 620 }}>
-                  Agentes guardam o que aprendem com você em arquivos de texto. Aqui você lê, corrige e apaga o que eles lembram.
+                  {t('Agentes guardam o que aprendem com você em arquivos de texto. Aqui você lê, corrige e apaga o que eles lembram.')}
                 </p>
               </div>
               <div className="grid3">
                 <div className="card pad col gap4">
                   <span className="mono muted">01</span>
-                  <b>Memória dos agentes</b>
-                  <span className="muted" style={{ fontSize: 13 }}>Preferências, decisões e contexto que cada agente salvou sozinho, por projeto.</span>
+                  <b>{t('Memória dos agentes')}</b>
+                  <span className="muted" style={{ fontSize: 13 }}>{t('Preferências, decisões e contexto que cada agente salvou sozinho, por projeto.')}</span>
                 </div>
                 <div className="card pad col gap4">
                   <span className="mono muted">02</span>
-                  <b>Instruções globais</b>
-                  <span className="muted" style={{ fontSize: 13 }}>O que o agente lê em toda sessão (CLAUDE.md, AGENTS.md, GEMINI.md).</span>
+                  <b>{t('Instruções globais')}</b>
+                  <span className="muted" style={{ fontSize: 13 }}>{t('O que o agente lê em toda sessão (CLAUDE.md, AGENTS.md, GEMINI.md).')}</span>
                 </div>
                 <div className="card pad col gap4">
                   <span className="mono muted">03</span>
-                  <b>Suas notas e ditados</b>
-                  <span className="muted" style={{ fontSize: 13 }}>Notas da caixa de texto e transcrições de voz. Dá para exportar para um projeto.</span>
+                  <b>{t('Suas notas e ditados')}</b>
+                  <span className="muted" style={{ fontSize: 13 }}>{t('Notas da caixa de texto e transcrições de voz. Dá para exportar para um projeto.')}</span>
                 </div>
               </div>
               <div className="section">
                 <div className="h2" style={{ marginBottom: 10 }}>
-                  Conexões recentes agente → memória
+                  {t('Conexões recentes agente → memória')}
                 </div>
                 {writers.length === 0 ? (
-                  <Empty>Nenhuma sessão recente escreveu memória.</Empty>
+                  <Empty>{t('Nenhuma sessão recente escreveu memória.')}</Empty>
                 ) : (
                   <div className="card">
                     {writers.map((s) =>
@@ -184,27 +188,27 @@ export function MemoryPage() {
               <div className="row">
                 <span className={'agent-badge ' + draft.agent}>{AGENT_LABEL[draft.agent]}</span>
                 <span className="muted mono" style={{ fontSize: 11 }}>
-                  {draft.path ? short(draft.path) : draft.id ? 'memória do Pilothouse' : 'nova memória do Pilothouse'}
+                  {draft.path ? short(draft.path) : draft.id ? t('memória do Pilothouse') : t('nova memória do Pilothouse')}
                 </span>
                 <span className="grow" />
                 {draft.path && (
                   <button className="btn sm" onClick={() => void open.reveal(draft.path!)}>
-                    <FolderOpen size={12} /> mostrar
+                    <FolderOpen size={12} /> {t('mostrar')}
                   </button>
                 )}
                 {draft.agent === 'pilothouse' && draft.id && (
-                  <button className="btn sm" onClick={() => setExporting(true)} title="Grava como memória automática do Claude Code em um projeto">
-                    <Send size={12} /> enviar ao Claude
+                  <button className="btn sm" onClick={() => setExporting(true)} title={t('Grava como memória automática do Claude Code em um projeto')}>
+                    <Send size={12} /> {t('enviar ao Claude')}
                   </button>
                 )}
                 {draft.id && draft.editable && (
                   <button
                     className="btn sm danger"
                     onClick={async () => {
-                      if (!confirm(draft.path ? `Mover este arquivo para a ${TRASH}?` : 'Apagar esta memória?')) return
+                      if (!confirm(draft.path ? t('Mover este arquivo para a {lixeira}?', { lixeira: t(TRASH) }) : t('Apagar esta memória?'))) return
                       try {
                         await call('memory:delete', { id: draft.id, path: draft.path })
-                        toast(draft.path ? `Movido para a ${TRASH}` : 'Apagada')
+                        toast(draft.path ? t('Movido para a {lixeira}', { lixeira: t(TRASH) }) : t('Apagada'))
                         setSel(null)
                         await mem.reload()
                       } catch (e) {
@@ -212,34 +216,34 @@ export function MemoryPage() {
                       }
                     }}
                   >
-                    <Trash2 size={12} /> apagar
+                    <Trash2 size={12} /> {t('apagar')}
                   </button>
                 )}
                 {draft.editable && (
                   <button className="btn sm primary" onClick={() => void save()}>
-                    <Save size={12} /> salvar
+                    <Save size={12} /> {t('salvar')}
                   </button>
                 )}
               </div>
               {draft.agent === 'pilothouse' ? (
                 <div className="grid2">
-                  <Field label="Título">
+                  <Field label={t('Título')}>
                     <input className="input" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
                   </Field>
-                  <Field label="Tipo">
+                  <Field label={t('Tipo')}>
                     <select className="select" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value })}>
-                      {['note', 'user', 'feedback', 'project', 'reference', 'transcript'].map((t) => (
-                        <option key={t} value={t}>
-                          {TYPE_LABEL[t]}
+                      {['note', 'user', 'feedback', 'project', 'reference', 'transcript'].map((k) => (
+                        <option key={k} value={k}>
+                          {typeLabel(k)}
                         </option>
                       ))}
                     </select>
                   </Field>
-                  <Field label="Descrição (uma linha)">
+                  <Field label={t('Descrição (uma linha)')}>
                     <input className="input" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
                   </Field>
-                  <Field label="Tags (vírgula)">
-                    <input className="input" value={draft.tags.join(', ')} onChange={(e) => setDraft({ ...draft, tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })} />
+                  <Field label={t('Tags (vírgula)')}>
+                    <input className="input" value={draft.tags.join(', ')} onChange={(e) => setDraft({ ...draft, tags: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
                   </Field>
                 </div>
               ) : (
@@ -261,7 +265,7 @@ export function MemoryPage() {
           onPick={async (dir) => {
             try {
               const f = await call<string>('memory:exportToClaude', { id: draft.id, dir })
-              toast('Gravado em ' + short(f))
+              toast(t('Gravado em {caminho}', { caminho: short(f) }))
               setExporting(false)
               await mem.reload()
             } catch (e) {
@@ -280,9 +284,9 @@ function ExportModal({ onClose, onPick }: { onClose: () => void; onPick: (dir: s
   return (
     <Modal onClose={onClose}>
       <div className="col gap12">
-        <div className="h2">Enviar para a memória do Claude Code</div>
-        <div className="muted">Escolha o projeto. Vira um arquivo .md com front-matter e uma linha no MEMORY.md — carregado nas próximas sessões daquele projeto.</div>
-        <input className="input" placeholder="filtrar projetos…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <div className="h2">{t('Enviar para a memória do Claude Code')}</div>
+        <div className="muted">{t('Escolha o projeto. Vira um arquivo .md com front-matter e uma linha no MEMORY.md — carregado nas próximas sessões daquele projeto.')}</div>
+        <input className="input" placeholder={t('filtrar projetos…')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
         <div className="card" style={{ maxHeight: 360, overflow: 'auto' }}>
           {(dirs.data ?? [])
             .filter((d) => !q || d.label.toLowerCase().includes(q.toLowerCase()))

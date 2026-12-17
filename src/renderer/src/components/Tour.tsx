@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useApp, type Page } from '../store'
-import { MOD, TRASH, OS_NAME } from '../os'
+import { MOD, trash, OS_NAME } from '../os'
+import { t } from '../i18n'
 
 interface Step {
   target?: string // [data-tour=…]; sem alvo = cartão no centro
@@ -10,6 +11,8 @@ interface Step {
   title: string
   body: string
 }
+// Textos em português (chaves de tradução), traduzidos na hora de mostrar.
+// Marcadores: {mod} = prefixo de atalho, {lixeira} = lixeira do sistema, {sistema} = macOS/Windows.
 
 /** Tour geral: o dia a dia, em um minuto. */
 const MAIN: Step[] = [
@@ -51,7 +54,7 @@ const MAIN: Step[] = [
     page: 'agents',
     eyebrow: '5 · caixa de texto',
     title: 'Só escreva',
-    body: `Uma tarefa vira uma sessão do agente no repositório escolhido. Terminou com “?”, é uma pergunta: o agente só lê. Começou com “nota:”, vai para a memória. ${MOD}K de qualquer lugar.`
+    body: 'Uma tarefa vira uma sessão do agente no repositório escolhido. Terminou com “?”, é uma pergunta: o agente só lê. Começou com “nota:”, vai para a memória. {mod}K de qualquer lugar.'
   },
   {
     target: 'nav-tasks',
@@ -68,7 +71,7 @@ const MAIN: Step[] = [
   {
     eyebrow: 'pronto',
     title: 'É isso.',
-    body: `${MOD}B esconde a barra lateral (ela volta com o mouse na borda). Encoste no topo da janela para minimizar ou fechar. Este tour fica em Configurações, se quiser rever.`
+    body: '{mod}B esconde a barra lateral (ela volta com o mouse na borda). Encoste no topo da janela para minimizar ou fechar. Este tour fica em Configurações, se quiser rever.'
   }
 ]
 
@@ -87,11 +90,11 @@ const PAGES: Partial<Record<Page, Step[]>> = {
   memory: [
     { target: 'mem-list', eyebrow: 'memória', title: 'O que suas IAs lembram', body: 'Cada agente guarda memórias em arquivos: preferências, decisões, contexto de projeto. Aqui elas ficam juntas, agrupadas por onde vivem.' },
     { target: 'mem-filter', eyebrow: 'memória', title: 'Busque e filtre', body: 'Procure por palavra ou escolha de onde ver: suas notas, um agente específico ou as instruções globais.' },
-    { target: 'mem-new', eyebrow: 'memória', title: 'Anote algo', body: `Notas e ditados viram memória do Pilothouse, que você pode exportar para um projeto. Apagar manda o arquivo para a ${TRASH}.` }
+    { target: 'mem-new', eyebrow: 'memória', title: 'Anote algo', body: 'Notas e ditados viram memória do Pilothouse, que você pode exportar para um projeto. Apagar manda o arquivo para a {lixeira}.' }
   ],
   routines: [
     { target: 'rt-new', eyebrow: 'rotinas', title: 'Agentes que trabalham sozinhos', body: 'Uma rotina é um prompt que roda num repositório, de tempos em tempos ou quando você mandar. Comece por um modelo.' },
-    { target: 'rt-list', eyebrow: 'rotinas', title: 'Acompanhe', body: `Aqui ficam as rotinas, quando rodaram e se deu erro. Você recebe uma notificação do ${OS_NAME} quando cada execução termina.` }
+    { target: 'rt-list', eyebrow: 'rotinas', title: 'Acompanhe', body: 'Aqui ficam as rotinas, quando rodaram e se deu erro. Você recebe uma notificação do {sistema} quando cada execução termina.' }
   ],
   transcripts: [
     { target: 'tr-head', eyebrow: 'transcrições', title: 'Sua voz vira memória', body: 'Ditados do Wispr Flow, de uma pasta sua e do microfone da caixa de texto entram aqui, agrupados por dia e ligados ao repositório e à tarefa que você mencionou.' },
@@ -116,8 +119,8 @@ export function Tour() {
   // primeira visita a uma página com tour próprio (depois do tour geral)
   useEffect(() => {
     if (!settings?.tourDone || tour || !PAGES[page] || settings.toursSeen?.includes(page)) return
-    const t = setTimeout(() => setTour(page), 450)
-    return () => clearTimeout(t)
+    const tm = setTimeout(() => setTour(page), 450)
+    return () => clearTimeout(tm)
   }, [page, settings?.tourDone, settings?.toursSeen, tour]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => {
@@ -136,8 +139,8 @@ export function Tour() {
     if (step.page) go(step.page)
     document.body.dataset.tourStep = step.target ?? ''
     // traz o alvo para a tela depois da troca de página
-    const t = setTimeout(() => document.querySelector(`[data-tour="${step.target}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 240)
-    return () => clearTimeout(t)
+    const tm = setTimeout(() => document.querySelector(`[data-tour="${step.target}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 240)
+    return () => clearTimeout(tm)
   }, [tour, i]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // mede o alvo a cada quadro enquanto o tour está aberto: acompanha fades, rolagem e redimensionamento
@@ -190,6 +193,7 @@ export function Tour() {
   else pos = { left: clampX(hole.left + hole.width / 2 - PW / 2), top: clampY(hole.top + hole.height + 14) }
   const isLast = i === steps.length - 1
   const solo = steps.length === 1
+  const vars = { mod: MOD, lixeira: trash(), sistema: OS_NAME }
 
   return (
     <>
@@ -197,13 +201,13 @@ export function Tour() {
       <div className="tour-hole" style={hole ?? { left: W / 2, top: H / 2, width: 0, height: 0 }} />
       <div className="tour-pop" style={pos}>
         <div className="row">
-          <span className="eyebrow grow">{step.eyebrow}</span>
-          <button className="btn sm ghost icon" onClick={close} title="Fechar tour (Esc)">
+          <span className="eyebrow grow">{t(step.eyebrow)}</span>
+          <button className="btn sm ghost icon" onClick={close} title={t('Fechar tour (Esc)')}>
             <X size={13} />
           </button>
         </div>
-        <div className="h2">{step.title}</div>
-        <p>{step.body}</p>
+        <div className="h2">{t(step.title)}</div>
+        <p>{t(step.body, vars)}</p>
         <div className="row">
           <div className="tour-dots grow">
             {!solo &&
@@ -214,16 +218,16 @@ export function Tour() {
           {i === 0 ? (
             !solo && (
               <button className="btn sm ghost" onClick={close}>
-                pular
+                {t('pular')}
               </button>
             )
           ) : (
             <button className="btn sm ghost" onClick={() => setI(i - 1)}>
-              voltar
+              {t('voltar')}
             </button>
           )}
           <button className="btn sm primary" onClick={() => (isLast ? close() : setI(i + 1))}>
-            {isLast ? (tour === 'main' ? 'começar a trabalhar' : 'entendi') : i === 0 && tour === 'main' ? 'começar' : 'próximo'}
+            {isLast ? (tour === 'main' ? t('começar a trabalhar') : t('entendi')) : i === 0 && tour === 'main' ? t('começar') : t('próximo')}
           </button>
         </div>
       </div>

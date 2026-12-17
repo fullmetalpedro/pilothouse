@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { X, FolderOpen, TerminalSquare, ListPlus, ChevronRight } from 'lucide-react'
+import { X, FolderOpen, TerminalSquare, ListPlus, ChevronRight, PanelRight } from 'lucide-react'
 import { call, on, open } from '../api'
 import { useApp } from '../store'
 import { Md } from './ui'
@@ -8,6 +8,8 @@ import { useRuns, retryRun, dropRun, type Run } from '../runs'
 import { AGENT_LABEL } from '../util'
 import { KIND_GLYPH } from '../theme'
 import type { AgentSession } from '@shared/types'
+import { FilePanel, touchedFiles } from './FilePanel'
+import { t, tn, useT } from '../i18n'
 
 export interface ChatItem {
   role: 'user' | 'assistant' | 'tool'
@@ -15,6 +17,15 @@ export interface ChatItem {
   kind?: string
   name?: string
   ts: string
+  path?: string
+  op?: 'read' | 'edit' | 'write'
+  old?: string
+  new?: string
+}
+
+/** Pede ao chat aberto para mostrar um arquivo no painel (links do agente, linhas de ação). */
+export function showFile(path: string) {
+  window.dispatchEvent(new CustomEvent('ph:file', { detail: path }))
 }
 
 /** Id do chat aberto: uma sessão do snapshot, ou "run:<id>" enquanto a conversa nova não tem arquivo. */
@@ -27,7 +38,11 @@ export function chatSession(id: string, sessions: AgentSession[], runs: Run[]) {
 }
 
 export function ChatView({ id }: { id: string }) {
+  useT()
   const { snap, setOpenSession, toast, go } = useApp()
+  const [panel, setPanel] = useState(() => localStorage.getItem('ph.files') !== '0')
+  const [sel, setSel] = useState<string | null>(null)
+  const pinned = useRef(false)
   const runs = useRuns()
   const { run: pendingRun, session: s } = chatSession(id, snap.sessions, runs)
   const [items, setItems] = useState<ChatItem[]>([])
@@ -69,11 +84,36 @@ export function ChatView({ id }: { id: string }) {
   }, [shown.length, live?.text, live?.events.length, id])
 
   const groups = useMemo(() => group(shown), [shown])
+  const files = useMemo(() => touchedFiles(items, s?.repo ?? s?.cwd), [items, s?.repo, s?.cwd])
+
+  const togglePanel = (v: boolean) => {
+    setPanel(v)
+    localStorage.setItem('ph.files', v ? '1' : '0')
+  }
+  // acompanha: enquanto o agente trabalha, o painel mostra o último arquivo alterado
+  const lastEdit = files.find((f) => f.op !== 'read')
+  useEffect(() => {
+    if (live && lastEdit && !pinned.current) setSel(lastEdit.path)
+  }, [live, lastEdit?.path, lastEdit?.last]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    pinned.current = false
+    setSel(null)
+  }, [id])
+  useEffect(() => {
+    const f = (e: Event) => {
+      togglePanel(true)
+      pinned.current = true
+      setSel((e as CustomEvent<string>).detail)
+    }
+    window.addEventListener('ph:file', f)
+    return () => window.removeEventListener('ph:file', f)
+  }, [])
+  const selFile = sel && !files.some((f) => f.path === sel) ? [{ path: sel, name: sel.split(/[\\/]/).pop() ?? sel, dir: '', op: 'read' as const, edits: [], last: '' }, ...files] : files
 
   if (!s && !pendingRun) {
     return (
       <div className="chat">
-        <div className="chat-empty muted">Sessão não encontrada.</div>
+        <div className="chat-empty muted">{t('Sessão não encontrada.')}</div>
       </div>
     )
   }
@@ -83,6 +123,7 @@ export function ChatView({ id }: { id: string }) {
 
   return (
     <div className="chat">
+      <div className="chat-main">
       <header className="chat-head">
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="chat-title ellipsis">{title}</div>
@@ -92,18 +133,18 @@ export function ChatView({ id }: { id: string }) {
         </div>
         {s && (
           <>
-            <button className="btn sm ghost icon" title="Abrir a pasta" onClick={() => void open.path(s.repo ?? s.cwd)}>
+            <button className="btn sm ghost icon" title={t('Abrir a pasta')} onClick={() => void open.path(s.repo ?? s.cwd)}>
               <FolderOpen size={13} />
             </button>
-            <button className="btn sm ghost icon" title="Continuar no terminal" onClick={() => void call('agent:terminal', { cwd: s.repo ?? s.cwd, withClaude: true, profile: s.profile ?? '' }).catch((e) => toast(String(e), true))}>
+            <button className="btn sm ghost icon" title={t('Continuar no terminal')} onClick={() => void call('agent:terminal', { cwd: s.repo ?? s.cwd, withClaude: true, profile: s.profile ?? '' }).catch((e) => toast(String(e), true))}>
               <TerminalSquare size={13} />
             </button>
             <button
               className="btn sm ghost icon"
-              title="Virar tarefa"
+              title={t('Virar tarefa')}
               onClick={async () => {
                 await call('tasks:save', { task: { title: s.title, status: s.status === 'done' ? 'done' : 'doing', repo: s.repoName, link: s.task, notes: s.lastPrompt ?? '', sessionIds: [s.id] } })
-                toast('Tarefa criada a partir da sessão')
+                toast(t('Tarefa criada a partir da sessão'))
                 go('tasks')
               }}
             >
@@ -111,7 +152,13 @@ export function ChatView({ id }: { id: string }) {
             </button>
           </>
         )}
-        <button className="btn sm ghost icon" title="Fechar (Esc)" onClick={() => setOpenSession(null)}>
+        {!panel && (
+          <button className="btn sm ghost icon" title={t('Arquivos')} onClick={() => togglePanel(true)}>
+            <PanelRight size={13} />
+            {files.some((f) => f.op !== 'read') && <span className="dot-badge" />}
+          </button>
+        )}
+        <button className="btn sm ghost icon" title={t('Fechar (Esc)')} onClick={() => setOpenSession(null)}>
           <X size={14} />
         </button>
       </header>
@@ -145,6 +192,19 @@ export function ChatView({ id }: { id: string }) {
         </div>
       </div>
       {s ? <Composer session={s} base={items.length} /> : <div className="composer-spacer" />}
+      </div>
+      {panel && (
+        <FilePanel
+          files={selFile}
+          selected={sel}
+          live={!!live}
+          onSelect={(p) => {
+            pinned.current = p != null
+            setSel(p)
+          }}
+          onClose={() => togglePanel(false)}
+        />
+      )}
     </div>
   )
 }
@@ -162,12 +222,14 @@ function group(items: ChatItem[]): Group[] {
   return out
 }
 
-function ToolLine({ t }: { t: { kind?: string; name?: string; text: string } }) {
+const ABS = /^([a-zA-Z]:[\\/]|\/)/
+function ToolLine({ t: it }: { t: { kind?: string; name?: string; text: string; path?: string } }) {
+  const path = it.path ?? (ABS.test(it.text) ? it.text : undefined)
   return (
-    <div className="tool-line">
-      <span className="g">{KIND_GLYPH[t.kind ?? 'tool'] ?? '·'}</span>
-      <span className="nm">{t.name}</span>
-      {t.text && <span className="dt ellipsis">{t.text}</span>}
+    <div className={'tool-line' + (path ? ' has-file' : '')} onClick={path ? () => showFile(path) : undefined} title={path}>
+      <span className="g">{KIND_GLYPH[it.kind ?? 'tool'] ?? '·'}</span>
+      <span className="nm">{it.name}</span>
+      {it.text && <span className="dt ellipsis">{path ? path.split(/[\\/]/).slice(-2).join('/') : it.text}</span>}
     </div>
   )
 }
@@ -184,7 +246,7 @@ function ToolGroup({ items }: { items: ChatItem[] }) {
           <ChevronRight size={11} />
         </span>
         <span>
-          {items.length} {items.length === 1 ? 'ação' : 'ações'}
+          {tn(items.length, '{n} ação', '{n} ações')}
         </span>
         <span className="dt ellipsis">{notable.length ? notable.join('  ') : names}</span>
       </div>
@@ -208,9 +270,9 @@ function LiveRun({ r }: { r: Run }) {
       on<{ ok: boolean; message: string }>('login', (res) => {
         setWaiting(false)
         if (res.ok) {
-          toast('Conta conectada')
+          toast(t('Conta conectada'))
           retryRun(r.id)
-        } else toast(res.message || 'Não foi possível entrar', true)
+        } else toast(res.message || t('Não foi possível entrar'), true)
       }),
     [r.id, toast]
   )
@@ -222,8 +284,12 @@ function LiveRun({ r }: { r: Run }) {
       {r.needsLogin ? (
         <div className="login-card">
           <div>
-            <b>Conta do Claude Code desconectada</b>
-            <div className="muted">{r.needsLogin === 'principal' ? 'A conta principal' : `A conta “${r.needsLogin}”`} precisa entrar de novo. O navegador abre, você confirma e a mensagem é enviada sozinha.</div>
+            <b>{t('Conta do Claude Code desconectada')}</b>
+            <div className="muted">
+              {r.needsLogin === 'principal'
+                ? t('A conta principal precisa entrar de novo. O navegador abre, você confirma e a mensagem é enviada sozinha.')
+                : t('A conta “{nome}” precisa entrar de novo. O navegador abre, você confirma e a mensagem é enviada sozinha.', { nome: r.needsLogin })}
+            </div>
           </div>
           <button
             className="btn primary sm"
@@ -233,7 +299,7 @@ function LiveRun({ r }: { r: Run }) {
               void call('claude:login', { profile: r.needsLogin })
             }}
           >
-            {waiting ? 'esperando o navegador…' : 'Entrar'}
+            {waiting ? t('esperando o navegador…') : t('Entrar')}
           </button>
         </div>
       ) : (
@@ -247,10 +313,10 @@ function LiveRun({ r }: { r: Run }) {
           )}
           {r.text && (
             <div className="msg">
-              <Md text={r.text.replace(/<!--\s*pilothouse[^>]*-->/g, '').replace(/^[ \t]*(pilothouse\s*:\s*)?tarefa\s*=\s*"[^"<>]{1,120}"[ \t]*$/gim, '').trim()} />
+              <Md text={r.text.replace(/<!--\s*pilothouse[^>]*-->/g, '').replace(/^[ \t]*(pilothouse\s*:\s*)?(tarefa|task|t[âa]che)\s*=\s*"[^"<>]{1,120}"[ \t]*$/gim, '').trim()} />
             </div>
           )}
-          {!r.done && <div className="working">trabalhando…</div>}
+          {!r.done && <div className="working">{t('trabalhando…')}</div>}
           {r.error && <div className="chat-err">{r.error}</div>}
         </>
       )}

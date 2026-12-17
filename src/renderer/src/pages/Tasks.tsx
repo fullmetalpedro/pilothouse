@@ -4,6 +4,7 @@ import { useApp, useLoad } from '../store'
 import { call, open } from '../api'
 import { Empty, Field, Modal, PageHead, Tabs } from '../components/ui'
 import { ago } from '../util'
+import { t, tn } from '../i18n'
 import type { AdoWorkItem, InternalTask, TaskRef } from '@shared/types'
 
 const COLS: { id: InternalTask['status']; label: string }[] = [
@@ -23,9 +24,9 @@ export function TasksPage() {
   const [dragId, setDragId] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
 
-  const save = async (t: Partial<InternalTask>) => {
+  const save = async (task: Partial<InternalTask>) => {
     try {
-      await call('tasks:save', { task: { notes: '', sessionIds: [], repo: null, link: null, status: 'todo', ...t } })
+      await call('tasks:save', { task: { notes: '', sessionIds: [], repo: null, link: null, status: 'todo', ...task } })
       await tasks.reload()
     } catch (e) {
       toast(String(e), true)
@@ -33,20 +34,20 @@ export function TasksPage() {
   }
 
   // separação automática: sessões cujo task detectado bate com o vínculo
-  const sessionsFor = (t: InternalTask) => snap.sessions.filter((s) => t.sessionIds.includes(s.id) || (t.link && s.task && s.task.id === t.link.id))
+  const sessionsFor = (task: InternalTask) => snap.sessions.filter((s) => task.sessionIds.includes(s.id) || (task.link && s.task && s.task.id === task.link.id))
 
   return (
     <div className="page">
-      <PageHead eyebrow="Tarefas" title="O que está em andamento" sub="Seus cards (internos, Azure DevOps ou Jira). As sessões entram sozinhas na tarefa que o agente declarar.">
+      <PageHead eyebrow={t('Tarefas')} title={t('O que está em andamento')} sub={t('Seus cards (internos, Azure DevOps ou Jira). As sessões entram sozinhas na tarefa que o agente declarar.')}>
         <button className="btn primary" data-tour="tasks-new" onClick={() => setEdit({ status: 'todo', title: '' })}>
-          <Plus size={13} /> Nova tarefa
+          <Plus size={13} /> {t('Nova tarefa')}
         </button>
       </PageHead>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 440px', gap: 20, alignItems: 'start' }}>
         <div className="kanban" data-tour="tasks-board">
           {COLS.map((c) => {
-            const list = (tasks.data ?? []).filter((t) => t.status === c.id)
+            const list = (tasks.data ?? []).filter((x) => x.status === c.id)
             return (
               <div
                 key={c.id}
@@ -58,46 +59,46 @@ export function TasksPage() {
                 onDragLeave={() => setOver(null)}
                 onDrop={() => {
                   setOver(null)
-                  const t = tasks.data?.find((x) => x.id === dragId)
-                  if (t && t.status !== c.id) void save({ ...t, status: c.id })
+                  const task = tasks.data?.find((x) => x.id === dragId)
+                  if (task && task.status !== c.id) void save({ ...task, status: c.id })
                 }}
               >
                 <div className="row eyebrow" style={{ padding: '2px 4px 4px' }}>
-                  {c.label} <span className="grow" /> {list.length}
+                  {t(c.label)} <span className="grow" /> {list.length}
                 </div>
-                {list.map((t) => {
-                  const ss = sessionsFor(t)
+                {list.map((task) => {
+                  const ss = sessionsFor(task)
                   return (
-                    <div key={t.id} className="kcard" draggable onDragStart={() => setDragId(t.id)} onClick={() => setEdit(t)}>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>{t.title}</div>
-                      {t.notes && <div className="muted ellipsis" style={{ fontSize: 12 }}>{t.notes}</div>}
+                    <div key={task.id} className="kcard" draggable onDragStart={() => setDragId(task.id)} onClick={() => setEdit(task)}>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{task.title}</div>
+                      {task.notes && <div className="muted ellipsis" style={{ fontSize: 12 }}>{task.notes}</div>}
                       <div className="row wrap gap4">
-                        {t.link && (
+                        {task.link && (
                           <span
                             className="chip task click"
                             onClick={(e) => {
                               e.stopPropagation()
-                              t.link?.url && void open.url(t.link.url)
+                              task.link?.url && void open.url(task.link.url)
                             }}
                           >
-                            {t.link.label} {t.link.url && <ExternalLink size={9} />}
+                            {task.link.label} {task.link.url && <ExternalLink size={9} />}
                           </span>
                         )}
-                        {t.repo && <span className="chip">{t.repo}</span>}
+                        {task.repo && <span className="chip">{task.repo}</span>}
                         {ss.length > 0 && (
                           <span className="chip" title={ss.map((s) => s.title).join('\n')}>
-                            <span className={'dot ' + (ss.some((s) => s.status === 'live') ? 'live' : '')} /> {ss.length} sessõ{ss.length > 1 ? 'es' : 'ão'}
+                            <span className={'dot ' + (ss.some((s) => s.status === 'live') ? 'live' : '')} /> {tn(ss.length, '{n} sessão', '{n} sessões')}
                           </span>
                         )}
                         <span className="grow" />
                         <span className="muted mono" style={{ fontSize: 10.5 }}>
-                          {ago(t.updatedAt)}
+                          {ago(task.updatedAt)}
                         </span>
                       </div>
                     </div>
                   )
                 })}
-                {list.length === 0 && <div className="muted" style={{ fontSize: 12, padding: 8 }}>arraste para cá</div>}
+                {list.length === 0 && <div className="muted" style={{ fontSize: 12, padding: 8 }}>{t('arraste para cá')}</div>}
               </div>
             )
           })}
@@ -106,10 +107,10 @@ export function TasksPage() {
         <AdoPanel
           onImport={async (w) => {
             await save({ title: w.title, status: /active|doing|progress/i.test(w.state) ? 'doing' : /done|closed|resolved/i.test(w.state) ? 'done' : 'todo', link: { id: String(w.id), source: 'ado', label: '#' + w.id, url: w.url } })
-            toast(`#${w.id} virou tarefa interna`)
+            toast(t('#{id} virou tarefa interna', { id: w.id }))
           }}
           onAgent={(w) =>
-            presetComposer({ mode: 'agent', text: `Trabalhe no work item #${w.id} (${w.type}): ${w.title}\n\nAntes de começar, crie/use uma branch com o id ${w.id} no nome.` })
+            presetComposer({ mode: 'agent', text: t('Trabalhe no work item #{id} ({type}): {title}\n\nAntes de começar, crie/use uma branch com o id {id} no nome.', { id: w.id, type: w.type, title: w.title }) })
           }
           configured={!!settings?.ado.org}
           goSettings={() => go('settings')}
@@ -122,8 +123,8 @@ export function TasksPage() {
             task={edit}
             repos={snap.repos.map((r) => r.name)}
             onClose={() => setEdit(null)}
-            onSave={async (t) => {
-              await save(t)
+            onSave={async (task) => {
+              await save(task)
               setEdit(null)
             }}
             onDelete={async (id) => {
@@ -138,9 +139,9 @@ export function TasksPage() {
   )
 }
 
-function TaskEditor({ task, repos, onSave, onDelete, onClose }: { task: Partial<InternalTask>; repos: string[]; onSave: (t: Partial<InternalTask>) => void; onDelete: (id: string) => void; onClose: () => void }) {
+function TaskEditor({ task, repos, onSave, onDelete, onClose }: { task: Partial<InternalTask>; repos: string[]; onSave: (task: Partial<InternalTask>) => void; onDelete: (id: string) => void; onClose: () => void }) {
   const { settings } = useApp()
-  const [t, setT] = useState(task)
+  const [draft, setDraft] = useState(task)
   const [linkText, setLinkText] = useState(task.link ? (task.link.source === 'ado' ? '#' + task.link.id : task.link.id) : '')
   const parseLink = (s: string): TaskRef | null => {
     s = s.trim()
@@ -156,47 +157,47 @@ function TaskEditor({ task, repos, onSave, onDelete, onClose }: { task: Partial<
   }
   return (
     <div className="col gap12">
-      <div className="h2">{t.id ? 'Editar tarefa' : 'Nova tarefa'}</div>
-      <Field label="Título">
-        <input className="input" autoFocus value={t.title ?? ''} onChange={(e) => setT({ ...t, title: e.target.value })} />
+      <div className="h2">{draft.id ? t('Editar tarefa') : t('Nova tarefa')}</div>
+      <Field label={t('Título')}>
+        <input className="input" autoFocus value={draft.title ?? ''} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
       </Field>
-      <Field label="Notas">
-        <textarea className="textarea" rows={4} value={t.notes ?? ''} onChange={(e) => setT({ ...t, notes: e.target.value })} />
+      <Field label={t('Notas')}>
+        <textarea className="textarea" rows={4} value={draft.notes ?? ''} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
       </Field>
       <div className="grid3">
-        <Field label="Status">
-          <select className="select" value={t.status} onChange={(e) => setT({ ...t, status: e.target.value as any })}>
+        <Field label={t('Status')}>
+          <select className="select" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as any })}>
             {COLS.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.label}
+                {t(c.label)}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Repo">
-          <select className="select" value={t.repo ?? ''} onChange={(e) => setT({ ...t, repo: e.target.value || null })}>
+        <Field label={t('Repo')}>
+          <select className="select" value={draft.repo ?? ''} onChange={(e) => setDraft({ ...draft, repo: e.target.value || null })}>
             <option value="">—</option>
             {repos.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
         </Field>
-        <Field label="Vínculo (ADO/Jira)" hint="#12345, AB#12345, PROJ-42 ou URL">
+        <Field label={t('Vínculo (ADO/Jira)')} hint={t('#12345, AB#12345, PROJ-42 ou URL')}>
           <input className="input code" value={linkText} onChange={(e) => setLinkText(e.target.value)} placeholder="#12345" />
         </Field>
       </div>
       <div className="row">
-        {t.id && (
-          <button className="btn danger" onClick={() => onDelete(t.id!)}>
-            <Trash2 size={13} /> Excluir
+        {draft.id && (
+          <button className="btn danger" onClick={() => onDelete(draft.id!)}>
+            <Trash2 size={13} /> {t('Excluir')}
           </button>
         )}
         <span className="grow" />
         <button className="btn ghost" onClick={onClose}>
-          Cancelar
+          {t('Cancelar')}
         </button>
-        <button className="btn primary" disabled={!t.title?.trim()} onClick={() => onSave({ ...t, link: parseLink(linkText) })}>
-          Salvar
+        <button className="btn primary" disabled={!draft.title?.trim()} onClick={() => onSave({ ...draft, link: parseLink(linkText) })}>
+          {t('Salvar')}
         </button>
       </div>
     </div>
@@ -246,20 +247,20 @@ function AdoPanel({ onImport, onAgent, configured, goSettings }: { onImport: (w:
           {settings?.ado.project ? '/' + settings.ado.project : ''}
         </span>
         <span className="grow" />
-        <button className="btn sm ghost icon" onClick={() => void load()} title="Atualizar">
+        <button className="btn sm ghost icon" onClick={() => void load()} title={t('Atualizar')}>
           <RefreshCw size={12} className={loading ? 'spin' : ''} />
         </button>
-        <button className="btn sm ghost icon" onClick={() => setCreating(!creating)} title="Novo work item">
+        <button className="btn sm ghost icon" onClick={() => setCreating(!creating)} title={t('Novo work item')}>
           <Plus size={13} />
         </button>
       </div>
       {!configured ? (
         <div style={{ padding: 16 }}>
           <Empty>
-            Configure a organização e um PAT para ver seus work items.
+            {t('Configure a organização e um PAT para ver seus work items.')}
             <div style={{ marginTop: 10 }}>
               <button className="btn" onClick={goSettings}>
-                <Settings2 size={12} /> Configurar
+                <Settings2 size={12} /> {t('Configurar')}
               </button>
             </div>
           </Empty>
@@ -271,27 +272,27 @@ function AdoPanel({ onImport, onAgent, configured, goSettings }: { onImport: (w:
               value={scope}
               onChange={setScope}
               items={[
-                { id: 'mine', label: 'Meus abertos' },
-                { id: 'sprint', label: 'Sprint atual' },
-                { id: 'recent', label: 'Recentes' }
+                { id: 'mine', label: t('Meus abertos') },
+                { id: 'sprint', label: t('Sprint atual') },
+                { id: 'recent', label: t('Recentes') }
               ]}
             />
           </div>
           {creating && (
             <div className="row" style={{ padding: '0 14px 10px' }}>
               <select className="select" style={{ width: 110 }} value={newType} onChange={(e) => setNewType(e.target.value)}>
-                {['Task', 'Bug', 'User Story', 'Product Backlog Item'].map((t) => (
-                  <option key={t}>{t}</option>
+                {['Task', 'Bug', 'User Story', 'Product Backlog Item'].map((ty) => (
+                  <option key={ty}>{ty}</option>
                 ))}
               </select>
-              <input className="input" placeholder="título" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+              <input className="input" placeholder={t('título')} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
               <button
                 className="btn primary"
                 disabled={!newTitle.trim()}
                 onClick={async () => {
                   try {
                     const w = await call<AdoWorkItem>('ado:create', { input: { title: newTitle, type: newType } })
-                    toast(`Criado #${w.id}`)
+                    toast(t('Criado #{id}', { id: w.id }))
                     setNewTitle('')
                     setCreating(false)
                     void load()
@@ -300,13 +301,13 @@ function AdoPanel({ onImport, onAgent, configured, goSettings }: { onImport: (w:
                   }
                 }}
               >
-                Criar
+                {t('Criar')}
               </button>
             </div>
           )}
           {err && <div style={{ padding: '0 14px 14px', color: 'var(--err)', fontSize: 12 }}>{err}</div>}
           <div style={{ maxHeight: '62vh', overflow: 'auto' }}>
-            {items?.length === 0 && <div className="muted" style={{ padding: 14 }}>Nada por aqui.</div>}
+            {items?.length === 0 && <div className="muted" style={{ padding: 14 }}>{t('Nada por aqui.')}</div>}
             {items?.map((w) => (
               <div key={w.id} className="list-row" style={{ alignItems: 'flex-start' }}>
                 <span style={{ width: 3, alignSelf: 'stretch', borderRadius: 3, background: TYPE_COLOR[w.type] ?? 'var(--ink-3)' }} />
@@ -336,16 +337,16 @@ function AdoPanel({ onImport, onAgent, configured, goSettings }: { onImport: (w:
                   <div style={{ fontSize: 13, margin: '3px 0 6px' }}>{w.title}</div>
                   <div className="row gap4">
                     <button className="btn sm" onClick={() => void open.url(w.url)}>
-                      <ExternalLink size={11} /> abrir
+                      <ExternalLink size={11} /> {t('abrir')}
                     </button>
                     <button className="btn sm" onClick={() => onImport(w)}>
-                      <ListPlus size={11} /> tarefa
+                      <ListPlus size={11} /> {t('tarefa')}
                     </button>
                     <button className="btn sm" onClick={() => onAgent(w)}>
-                      <Bot size={11} /> agente
+                      <Bot size={11} /> {t('agente')}
                     </button>
                     <span className="grow" />
-                    {w.remaining != null && <span className="muted mono" style={{ fontSize: 10.5 }}>{w.remaining}h rest.</span>}
+                    {w.remaining != null && <span className="muted mono" style={{ fontSize: 10.5 }}>{t('{n}h rest.', { n: w.remaining })}</span>}
                     <span className="muted mono" style={{ fontSize: 10.5 }} title={w.iteration ?? ''}>
                       <Link2 size={9} /> {ago(w.changed)}
                     </span>

@@ -219,7 +219,7 @@ pub fn key_status() -> Vec<ApiKeyStatus> {
             let v = stored.clone().or(envv.clone());
             ApiKeyStatus {
                 id: id.to_string(),
-                label: label.to_string(),
+                label: crate::i18n::tr(label),
                 set: v.is_some(),
                 hint: v.map(|s| format!("••••{}", s.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect::<String>())),
                 from_env: stored.is_none() && envv.is_some(),

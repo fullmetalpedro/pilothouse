@@ -1,18 +1,19 @@
 import type { AgentSession } from '@shared/types'
+import { t, locale } from './i18n'
 export function ago(iso: string | null | undefined): string {
   if (!iso) return '—'
   const s = (Date.now() - Date.parse(iso)) / 1000
   if (!Number.isFinite(s)) return '—'
-  if (s < 45) return 'agora'
-  if (s < 3600) return `${Math.round(s / 60)} min`
-  if (s < 86400) return `${Math.round(s / 3600)} h`
-  if (s < 86400 * 7) return `${Math.round(s / 86400)} d`
-  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
+  if (s < 45) return t('agora')
+  if (s < 3600) return t('{n} min', { n: Math.round(s / 60) })
+  if (s < 86400) return t('{n} h', { n: Math.round(s / 3600) })
+  if (s < 86400 * 7) return t('{n} d', { n: Math.round(s / 86400) })
+  return new Date(iso).toLocaleDateString(locale(), { day: '2-digit', month: 'short' })
 }
 
 export function hhmm(iso: string) {
   const d = new Date(iso)
-  return Number.isFinite(d.getTime()) ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''
+  return Number.isFinite(d.getTime()) ? d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : ''
 }
 
 export function fmtTokens(n: number) {
@@ -44,6 +45,7 @@ export const KIND_COLOR: Record<string, string> = {
   text: 'var(--k-text)'
 }
 
+/** Rótulos em português (chaves de tradução): na tela, use kindLabel(kind). */
 export const KIND_LABEL: Record<string, string> = {
   prompt: 'prompt',
   tool: 'ferramenta',
@@ -56,6 +58,8 @@ export const KIND_LABEL: Record<string, string> = {
   error: 'erro',
   text: 'resultado'
 }
+
+export const kindLabel = (kind: string) => (KIND_LABEL[kind] ? t(KIND_LABEL[kind]) : kind)
 
 export const AGENT_LABEL: Record<string, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini', pilothouse: 'Pilothouse' }
 
@@ -71,7 +75,7 @@ export function byTask(list: AgentSession[]): { key: string; label: string; url?
   const m = new Map<string, { key: string; label: string; url?: string; sessions: AgentSession[] }>()
   for (const s of list) {
     const key = s.task && s.task.id !== 'geral' ? s.task.id : ''
-    const g = m.get(key) ?? { key, label: key ? s.task!.label : 'sem tarefa', url: s.task?.url, sessions: [] }
+    const g = m.get(key) ?? { key, label: key ? s.task!.label : t('sem tarefa'), url: s.task?.url, sessions: [] }
     g.sessions.push(s)
     m.set(key, g)
   }
