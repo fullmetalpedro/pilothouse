@@ -11,7 +11,7 @@ em qual **repo** e em qual **tarefa**, com memória, conexões, Azure DevOps, ce
 - **Zero configuração para começar**: contas, repos, org do Azure DevOps (pelo MCP já
   configurado no Claude Code) e transcrições do Wispr Flow são detectados sozinhos.
 - **Leve**: Rust + WebView2 do sistema (Tauri). Sem Chromium embutido, sem Node em runtime.
-- **Terminal analógico**: escuro por padrão (papel como tema claro), monocromático; tipos de evento por símbolo (✦ § ⌁ ◇), cor só para estado (ao vivo, aguardando, erro). JetBrains Mono no cromo, Source Sans 3 na prosa, Source Serif 4 nos títulos.
+- **Terminal analógico**: escuro por padrão (papel como tema claro), monocromático; tipos de evento por símbolo (✦ § ⌁ ◇), cor só para estado (ao vivo, aguardando, erro). JetBrains Mono no cromo, Inter Tight no texto e nos títulos.
   Navegação estilo Arc, janela estilo Zen (cromo escondido, revelado por hover).
 
 ## Stack

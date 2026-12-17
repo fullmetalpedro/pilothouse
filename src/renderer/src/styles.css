@@ -2,7 +2,7 @@
  * Pilothouse — terminal analógico.
  * Monocromático: tinta sobre fundo, bordas finas, um único sinal de cor (âmbar = precisa de você,
  * verde-fósforo = ao vivo). Tipos de evento se distinguem por símbolo (✦ § ⌁ ◇ ↯ ¶), não por cor.
- * Cromo em JetBrains Mono, prosa em Source Sans 3, títulos em Source Serif 4.
+ * Cromo em JetBrains Mono, texto e títulos em Inter Tight.
  * Ritmo de 4px; raios 4/6/8/10.
  */
 :root,
@@ -85,8 +85,8 @@
   --r3: 8px;
   --r4: 10px;
   --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
-  --sans: 'Source Sans 3', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-  --serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --sans: 'Inter Tight', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --serif: var(--sans);
   --sidebar-w: 248px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -706,10 +706,10 @@ label.field > * {
 
 .h1 {
   font-family: var(--serif);
-  font-size: 28px;
+  font-size: 27px;
   line-height: 1.15;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 .h2 {
