@@ -73,11 +73,15 @@ pub fn run(stream_id: String, prompt: String, cwd: String, emit: impl Fn(StreamC
             }
             s
         });
+        let mut auth_fail = false;
         if let Some(out) = child.stdout.take() {
             for line in BufReader::new(out).lines().map_while(Result::ok) {
                 let line = line.trim();
                 if line.is_empty() {
                     continue;
+                }
+                if line.contains("Failed to authenticate") || line.contains("OAuth session expired") {
+                    auth_fail = true;
                 }
                 let Ok(o) = serde_json::from_str::<Value>(line) else {
                     chunk(StreamChunk { delta: Some(format!("{line}\n")), ..Default::default() });
@@ -120,7 +124,8 @@ pub fn run(stream_id: String, prompt: String, cwd: String, emit: impl Fn(StreamC
         procs().remove(&stream_id);
         let error = match status {
             Ok(s) if s.success() => None,
-            Ok(s) => Some(if err.trim().is_empty() { format!("saiu com código {:?}", s.code()) } else { err.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect() }),
+            Ok(_) if auth_fail => Some("O login do Claude Code no terminal expirou. Abra um terminal, rode `claude` e use /login; depois tente de novo.".into()),
+            Ok(s) => Some(if err.trim().is_empty() { format!("o agente terminou com erro (código {})", s.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into())) } else { err.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect() }),
             Err(e) => Some(e.to_string()),
         };
         chunk(StreamChunk { done: Some(true), error, ..Default::default() });
