@@ -520,7 +520,7 @@ fn known_repo_paths() -> Vec<String> {
     if let Some(cj) = read_json(&claude_json()) {
         if let Some(p) = cj["projects"].as_object() {
             for k in p.keys() {
-                out.push(k.replace('/', "\\"));
+                out.push(if cfg!(windows) { k.replace('/', "\\") } else { k.clone() });
             }
         }
         if let Some(g) = cj["githubRepoPaths"].as_object() {
@@ -536,13 +536,38 @@ fn known_repo_paths() -> Vec<String> {
     out.into_iter().filter(|p| !is_scratch(p)).collect()
 }
 
+/// Pastas onde se costuma clonar repositórios (só as que existem).
+fn default_roots() -> Vec<PathBuf> {
+    let h = home();
+    let mut v: Vec<PathBuf> = ["source/repos", "repos", "code", "Code", "dev", "Dev", "projects", "Projects", "Developer", "src", "git", "workspace", "Documents/GitHub", "Documents/Projects", "Desktop/projects"]
+        .iter()
+        .map(|p| h.join(p))
+        .collect();
+    v.retain(|p| p.is_dir());
+    v
+}
+
+/// Procura repositórios: pastas configuradas + pastas usuais + as pastas-mãe dos repos já conhecidos
+/// (um clone novo ao lado de um repo existente aparece sozinho). Um nível de profundidade; roda a cada ~10 s.
 pub fn rescan_roots() {
     let s = store::settings();
+    let h = home();
+    let mut roots: Vec<PathBuf> = s.scan_roots.iter().map(PathBuf::from).collect();
+    roots.extend(default_roots());
+    let known: Vec<String> = { inner().snapshot.repos.iter().map(|r| r.path.clone()).chain(known_repo_paths()).collect() };
+    for k in known {
+        if let Some(parent) = Path::new(&k).parent() {
+            if parent != h && parent.parent().is_some() {
+                roots.push(parent.to_path_buf());
+            }
+        }
+    }
+    roots.sort();
+    roots.dedup();
     let mut out = vec![];
-    for r in &s.scan_roots {
-        let rp = PathBuf::from(r);
+    for rp in roots {
         if rp.join(".git").exists() {
-            out.push(r.clone());
+            out.push(path_str(&rp));
         }
         for e in ls(&rp) {
             if e.is_dir && !e.name.starts_with('.') && e.name != "node_modules" && e.path.join(".git").exists() {
@@ -550,6 +575,8 @@ pub fn rescan_roots() {
             }
         }
     }
+    out.sort();
+    out.dedup();
     inner().extra_repos = out;
 }
 
@@ -620,6 +647,12 @@ pub fn refresh() -> bool {
     changed
 }
 
+/// Última mexida no .git (clone, commit, fetch): conta como atividade de um repo sem sessões.
+fn git_touched(root: &Path) -> Option<String> {
+    let m = std::fs::metadata(root.join(".git")).ok()?.modified().ok()?;
+    Some(iso(m.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64))
+}
+
 fn build_repos(sessions: &[AgentSession], settings: &Settings, extra: &[String]) -> Vec<Repo> {
     let mut map: HashMap<String, Repo> = HashMap::new();
     let add = |path: &str, map: &mut HashMap<String, Repo>| -> Option<String> {
@@ -635,7 +668,7 @@ fn build_repos(sessions: &[AgentSession], settings: &Settings, extra: &[String])
         let task = taskdetect::detect(&[branch.as_deref()], settings);
         map.insert(
             key.clone(),
-            Repo { path: path_str(&root), name: root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), branch, task, sessions: 0, live_sessions: 0, last_activity: None, remote: git_remote(&root) },
+            Repo { path: path_str(&root), name: root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), branch, task, sessions: 0, live_sessions: 0, last_activity: git_touched(&root), remote: git_remote(&root) },
         );
         Some(key)
     };
@@ -673,6 +706,9 @@ pub fn start(on_change: impl Fn(&Snapshot) + Send + 'static, on_activation: impl
         let mut seen: std::collections::HashMap<String, String> = std::collections::HashMap::new();
         let mut first = true;
         loop {
+            if ticks > 0 && ticks % 7 == 0 {
+                rescan_roots();
+            }
             let changed = refresh();
             ticks += 1;
             if changed || ticks % 10 == 0 || first {
