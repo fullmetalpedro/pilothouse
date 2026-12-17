@@ -44,8 +44,8 @@ for each edit and a live preview of the file — Markdown, code, images, video, 
 While the agent works, the panel follows the latest change.
 
 **Rich answers.** Replies render as full Markdown (tables, task lists, links, images). Agents can answer
-with a `chart` code block and get a native, animated SVG chart, or with `html` / `svg` blocks for a
-sandboxed visual.
+with a `chart` code block and get a native, animated SVG chart, use `mermaid` for diagrams, or send
+`html` / `svg` blocks for a sandboxed visual (no network, no file access).
 
 **Quiet by design.** Monochrome, two typefaces, color only for state. When an agent uses a skill, follows a
 rule or calls an MCP server, a single green monospace line appears in the corner — `✦ used revisar-codigo`
@@ -66,7 +66,7 @@ troubleshooting are in **[INSTALL.md](INSTALL.md)**, written so an agent can fol
 
 | | Installer | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.0_x64-setup.exe` | per-user, no admin, ~3 MB |
+| Windows 10/11 (x64) | `Pilothouse_0.1.0_x64-setup.exe` | per-user, no admin, ~4 MB |
 | macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.0_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
 
 Chatting with agents requires [Claude Code](https://docs.claude.com/en/docs/claude-code). Codex and Gemini CLI
@@ -74,7 +74,7 @@ sessions are shown when present.
 
 ## Light on your machine
 
-- ~3 MB installer, ~8 MB installed: it uses the system webview, no bundled Chromium, no Node at runtime.
+- ~4 MB installer: it uses the system webview, no bundled Chromium, no Node at runtime.
 - ~17 MB of RAM for the Rust process; session files are parsed incrementally every 1.5 s.
 - Local-first: it only reads agent files. Nothing leaves your machine unless you add a key or turn on the
   phone server yourself.

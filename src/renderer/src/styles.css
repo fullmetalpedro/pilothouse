@@ -1931,8 +1931,9 @@ html.hud body {
   font-family: var(--mono);
   font-size: 10.5px;
   color: var(--ink-4);
-  width: 56px;
+  min-width: 56px;
   text-align: right;
+  white-space: nowrap;
   flex: none;
 }
 
