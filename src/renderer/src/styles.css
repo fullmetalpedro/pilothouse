@@ -998,67 +998,43 @@ label.field > * {
   }
 }
 
-/* ---------- ativações (indicador ao vivo) ---------- */
-.acts {
+/* ---------- ativações: texto mono pequeno no canto inferior direito ---------- */
+.notices {
   position: absolute;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
-  width: max-content;
-  max-width: 90%;
-  bottom: calc(100% + 2px);
+  right: 14px;
+  bottom: 8px;
   z-index: 35;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 1px;
   pointer-events: none;
 }
-.act {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 340px;
-  padding: 6px 10px 6px 8px;
-  border-radius: var(--r2);
-  border: 1px solid var(--line-2);
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  box-shadow: var(--shadow-2);
+.notice {
   font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--ink);
-  animation: act-in 0.28s var(--ease);
-  transition: opacity 0.5s, transform 0.5s var(--ease);
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--live);
+  white-space: nowrap;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: notice-in 0.25s var(--ease);
+  transition: opacity 0.5s;
 }
-.act.bye {
+.notice.bye {
   opacity: 0;
-  transform: translateY(6px);
 }
-.act .g {
-  color: var(--ink);
-  font-size: 13px;
-}
-.act .k {
-  color: var(--ink-3);
-  text-transform: uppercase;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-}
-.act .w {
-  color: var(--ink-3);
-}
-/* exemplo só no passo do tour que fala do indicador */
-.act.demo {
+.notice.demo {
   display: none;
 }
-body[data-tour-step='acts'] .act.demo {
-  display: flex;
+body[data-tour-step='acts'] .notice.demo {
+  display: block;
 }
-@keyframes act-in {
+@keyframes notice-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(3px);
   }
 }
 /* HUD (janela própria, transparente, sem cliques) */
@@ -1066,8 +1042,11 @@ html.hud,
 html.hud body {
   background: transparent !important;
 }
-.hud-wrap .act.bye {
-  transform: translateX(8px);
+.hud-wrap .notice {
+  background: rgba(14, 14, 14, 0.82);
+  color: #8fc07d;
+  padding: 1px 7px;
+  border-radius: 3px;
 }
 .hud-wrap {
   position: fixed;
@@ -1218,7 +1197,7 @@ html.hud body {
   pointer-events: none;
 }
 .composer {
-  max-width: 880px;
+  max-width: 680px;
   margin: 0 auto;
   border-radius: var(--r4);
   border: 1px solid var(--line-2);
@@ -1235,11 +1214,11 @@ html.hud body {
   border: 0;
   resize: none;
   background: transparent;
-  padding: 10px 12px 6px;
-  font-size: 15px;
+  padding: 8px 10px 4px;
+  font-size: 14px;
   line-height: 1.5;
   max-height: 220px;
-  min-height: 44px;
+  min-height: 36px;
   user-select: text;
 }
 .composer textarea::placeholder {
@@ -1279,8 +1258,8 @@ html.hud body {
   color: var(--ink);
 }
 .send-btn {
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--r3);
   border: 0;
   background: var(--inv-bg);
@@ -1300,10 +1279,10 @@ html.hud body {
   opacity: 0.25;
 }
 .mic-btn {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--r2);
-  border: 1px solid var(--line);
+  border: 0;
   background: transparent;
   display: grid;
   place-items: center;
@@ -1735,4 +1714,248 @@ html.hud body {
   color: var(--ink-4);
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+}
+
+/* ---------- chat de uma sessão ---------- */
+.chat {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  animation: fade 0.16s;
+}
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 20px 10px 28px;
+  border-bottom: 1px solid var(--line);
+}
+.chat-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+.chat-meta {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+.chat-body {
+  flex: 1;
+  overflow: auto;
+  padding: 22px 24px 30px;
+}
+.chat-col {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.chat-empty {
+  margin: auto;
+  padding: 60px;
+  text-align: center;
+}
+.chat-err {
+  font-size: 12.5px;
+  color: var(--err);
+}
+.composer-spacer {
+  height: 20px;
+}
+.tool-group {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.tool-sum {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.tool-sum:hover {
+  color: var(--ink-2);
+}
+.tool-sum .dt {
+  color: var(--ink-4);
+  min-width: 0;
+}
+.tool-line {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0 1px 17px;
+  min-width: 0;
+}
+.tool-group.live .tool-line {
+  padding-left: 0;
+}
+.tool-line .g {
+  width: 10px;
+  flex: none;
+  text-align: center;
+}
+.tool-line .nm {
+  color: var(--ink-2);
+  flex: none;
+}
+.tool-line .dt {
+  color: var(--ink-4);
+  min-width: 0;
+}
+.working {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--live);
+  animation: blink 1.2s ease-in-out infinite;
+}
+.login-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r3);
+  padding: 12px 14px;
+  font-size: 13px;
+}
+.login-card .muted {
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+.login-card > div {
+  flex: 1;
+}
+
+/* ---------- agentes: lista enxuta ---------- */
+.page.slim {
+  max-width: 860px;
+  margin: 0 auto;
+  width: 100%;
+}
+.slim-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 6px 0 18px;
+}
+.slim-head h1 {
+  font-size: 18px;
+  font-weight: 500;
+  margin: 0;
+}
+.slim-stat,
+.text-tabs {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.slim-stat .live {
+  color: var(--live);
+}
+.slim-stat .ask {
+  color: var(--ask);
+}
+.text-tabs {
+  display: flex;
+  gap: 10px;
+}
+.text-tabs span {
+  cursor: pointer;
+}
+.text-tabs span.on {
+  color: var(--ink);
+}
+.link {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.link:hover {
+  color: var(--ink);
+}
+.slim-group {
+  margin-bottom: 18px;
+}
+.slim-repo {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  padding: 0 8px 4px;
+}
+.slim-task {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-4);
+  padding: 6px 8px 2px;
+}
+.slim-empty {
+  color: var(--ink-3);
+  font-size: 13px;
+  padding: 30px 8px;
+}
+.srow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--r2);
+  cursor: pointer;
+  font-size: 13px;
+}
+.srow:hover {
+  background: var(--hover);
+}
+.srow.pulse {
+  background: var(--sel);
+  transition: background 1s;
+}
+.srow .t {
+  flex: 1;
+  min-width: 0;
+}
+.srow .a {
+  max-width: 34%;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+.srow .w {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-4);
+  width: 56px;
+  text-align: right;
+  flex: none;
+}
+
+/* ---------- caixa de texto enxuta ---------- */
+.ctx-inline {
+  border: 0;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  padding: 0 2px;
+  max-width: 220px;
+  cursor: pointer;
+}
+.ctx-inline:hover {
+  color: var(--ink);
+}
+.ctx-inline option {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+.composer-hint {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-4);
+  margin-right: 4px;
+}
+.leaf.active {
+  background: var(--sel);
+  color: var(--ink);
 }

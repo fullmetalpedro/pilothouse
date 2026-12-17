@@ -166,6 +166,8 @@ export interface Account {
   identity: string | null
   detail: string
   source: string
+  profile?: string
+  loggedIn?: boolean
 }
 
 export interface ApiKeyStatus {
@@ -266,6 +268,8 @@ export interface StreamChunk {
   event?: AgentEvent
   done?: boolean
   error?: string
+  sessionId?: string
+  needsLogin?: string
 }
 
 export type ComposerMode = 'ask' | 'agent' | 'note' | 'task'

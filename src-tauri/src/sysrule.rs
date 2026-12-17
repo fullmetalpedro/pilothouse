@@ -34,6 +34,14 @@ pub fn scan_tag(text: &str) -> Option<String> {
     re().captures_iter(text).last().map(|c| c[1].trim().to_string()).filter(|t| !t.is_empty() && t != "ID e nome curto")
 }
 
+/// Tira a linha `<!-- pilothouse: tarefa="…" -->` do texto mostrado no chat.
+pub fn strip_tag(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.contains("pilothouse") {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    re().replace_all(text, "")
+}
+
 pub fn tag_to_task(tag: &str, s: &Settings) -> TaskRef {
     if tag.eq_ignore_ascii_case("geral") {
         return TaskRef { id: "geral".into(), source: "agent".into(), label: "geral".into(), url: None };

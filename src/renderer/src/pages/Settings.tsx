@@ -308,7 +308,7 @@ export function SettingsPage() {
               <input className="input code" value={s.composerModel[p] ?? ''} onChange={(e) => patch({ composerModel: { ...s.composerModel, [p]: e.target.value.trim() } })} />
             </Field>
           ))}
-          <Field label="Permissão de agentes e rotinas" hint="Como o claude -p headless pode agir nos repos.">
+          <Field label="Permissão das tarefas" hint="Perguntas (texto que termina com ?) sempre rodam só lendo.">
             <select className="select" value={s.agentPermissionMode} onChange={(e) => patch({ agentPermissionMode: e.target.value as Settings['agentPermissionMode'] })}>
               <option value="plan">plan — só planeja, não altera</option>
               <option value="default">default — pede permissão (sem resposta = nega)</option>

@@ -37,15 +37,33 @@ fn ev(kind: &str, name: impl Into<String>, detail: impl Into<String>) -> AgentEv
 }
 
 /// Roda o agente numa thread; `emit` recebe deltas de texto, eventos e o fim.
-pub fn run(stream_id: String, prompt: String, cwd: String, emit: impl Fn(StreamChunk) + Send + 'static) {
+#[derive(Default)]
+pub struct RunOpts {
+    /// continuar esta sessão (`--resume`)
+    pub resume: Option<String>,
+    /// "default" (só lê), "acceptEdits", "plan"… — None usa o das configurações
+    pub mode: Option<String>,
+    /// perfil do Claude Code (None = principal)
+    pub profile: Option<String>,
+}
+
+pub fn run(stream_id: String, prompt: String, cwd: String, opts: RunOpts, emit: impl Fn(StreamChunk) + Send + 'static) {
     std::thread::spawn(move || {
         let chunk = |c: StreamChunk| emit(StreamChunk { stream_id: stream_id.clone(), ..c });
         let Some(exe) = find_claude() else {
             chunk(StreamChunk { error: Some("Claude Code CLI não encontrado (esperado em ~/.local/bin/claude.exe).".into()), done: Some(true), ..Default::default() });
             return;
         };
-        let mode = store::settings().agent_permission_mode;
-        let args = ["-p", &prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", &mode];
+        let (profile, dir) = profile_dir(opts.profile.as_deref());
+        if !claude_logged_in(&dir) {
+            chunk(StreamChunk { needs_login: Some(profile), done: Some(true), ..Default::default() });
+            return;
+        }
+        let mode = opts.mode.unwrap_or_else(|| store::settings().agent_permission_mode);
+        let mut args: Vec<&str> = vec!["-p", &prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", &mode];
+        if let Some(r) = opts.resume.as_deref() {
+            args.extend(["--resume", r]);
+        }
         let is_cmd = exe.extension().map(|e| e == "cmd").unwrap_or(false);
         let mut cmd = if is_cmd {
             let mut c = command("cmd.exe");
@@ -56,6 +74,9 @@ pub fn run(stream_id: String, prompt: String, cwd: String, emit: impl Fn(StreamC
             c.args(args);
             c
         };
+        if profile != "principal" {
+            cmd.env("CLAUDE_CONFIG_DIR", &dir);
+        }
         let child = cmd.current_dir(&cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
         let mut child = match child {
             Ok(c) => c,
@@ -113,7 +134,7 @@ pub fn run(stream_id: String, prompt: String, cwd: String, emit: impl Fn(StreamC
                         chunk(StreamChunk { event: Some(ev(kind, "resultado", format!("{} turnos · {secs:.0}s{cost}", o["num_turns"].as_u64().unwrap_or(0)))), ..Default::default() });
                     }
                     "system" if o["subtype"] == "init" => {
-                        chunk(StreamChunk { event: Some(ev("text", "sessão iniciada", format!("{} · {}", o["model"].as_str().unwrap_or(""), o["session_id"].as_str().unwrap_or("")))), ..Default::default() });
+                        chunk(StreamChunk { session_id: o["session_id"].as_str().map(String::from), ..Default::default() });
                     }
                     _ => {}
                 }
@@ -124,11 +145,45 @@ pub fn run(stream_id: String, prompt: String, cwd: String, emit: impl Fn(StreamC
         procs().remove(&stream_id);
         let error = match status {
             Ok(s) if s.success() => None,
-            Ok(_) if auth_fail => Some("O login do Claude Code no terminal expirou. Abra um terminal, rode `claude` e use /login; depois tente de novo.".into()),
+            Ok(_) if auth_fail => {
+                chunk(StreamChunk { needs_login: Some(profile.clone()), done: Some(true), ..Default::default() });
+                return;
+            }
             Ok(s) => Some(if err.trim().is_empty() { format!("o agente terminou com erro (código {})", s.code().map(|c| c.to_string()).unwrap_or_else(|| "?".into())) } else { err.chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect() }),
             Err(e) => Some(e.to_string()),
         };
         chunk(StreamChunk { done: Some(true), error, ..Default::default() });
+    });
+}
+
+/// Entra numa conta do Claude Code sem terminal: `claude auth login` abre o navegador e espera a
+/// volta do OAuth. `done(ok)` é chamado quando o processo termina.
+pub fn login(profile: Option<String>, done: impl Fn(bool, String) + Send + 'static) {
+    std::thread::spawn(move || {
+        let Some(exe) = find_claude() else {
+            done(false, "Claude Code CLI não encontrado".into());
+            return;
+        };
+        let (name, dir) = profile_dir(profile.as_deref());
+        let mut c = if exe.extension().map(|e| e == "cmd").unwrap_or(false) {
+            let mut c = command("cmd.exe");
+            c.arg("/d").arg("/s").arg("/c").arg(&exe);
+            c
+        } else {
+            command(&exe)
+        };
+        c.args(["auth", "login", "--claudeai"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        if name != "principal" {
+            c.env("CLAUDE_CONFIG_DIR", &dir);
+        }
+        match c.output() {
+            Ok(o) => {
+                let ok = claude_logged_in(&dir);
+                let msg = String::from_utf8_lossy(if ok { &o.stdout } else { &o.stderr }).trim().chars().take(300).collect::<String>();
+                done(ok, msg)
+            }
+            Err(e) => done(false, e.to_string()),
+        }
     });
 }
 

@@ -29,28 +29,28 @@ const MAIN: Step[] = [
     page: 'agents',
     eyebrow: '2 · visão geral',
     title: 'Tudo o que está rodando',
-    body: 'Ponto verde: o agente está trabalhando agora. Âmbar: ele está esperando você. Os cards mostram a última ação e o que foi carregado: ✦ skill, § regra, ⌁ MCP, ◇ subagente.'
+    body: 'Uma linha por sessão. Ponto verde: o agente está trabalhando agora. Âmbar: ele está esperando você.'
   },
   {
     target: 'agent-card',
     page: 'agents',
     eyebrow: '3 · uma sessão',
-    title: 'Abra para ver a linha do tempo',
-    body: 'Clique num card para ver cada passo em ordem, retomar a sessão no terminal ou transformá-la em tarefa.'
+    title: 'Clique para abrir a conversa',
+    body: 'A sessão abre como um chat: as mensagens, cada ação do agente e uma caixa para continuar a conversa dali mesmo.'
   },
   {
     target: 'acts',
     page: 'agents',
     eyebrow: '4 · indicador ao vivo',
     title: 'Saiba na hora o que foi ativado',
-    body: 'Quando um agente chama uma skill, carrega uma regra ou usa um MCP, um aviso discreto aparece aqui, logo acima da caixa de texto. Se você estiver em outro app, ele aparece num canto da tela, sem roubar o foco.'
+    body: 'Quando um agente usa uma skill (✦), segue uma regra (§), lembra algo da memória (¶) ou chama um MCP (⌁), uma linha curta aparece neste canto. Fora do app, ela aparece no canto da tela.'
   },
   {
     target: 'composer',
     page: 'agents',
     eyebrow: '5 · caixa de texto',
-    title: 'Pergunte, dispare ou anote',
-    body: 'Ctrl+K de qualquer lugar. Agente inicia uma sessão no repositório escolhido; Perguntar responde com o contexto dos seus agentes; Nota vai para a memória; Tarefa cria um card. O microfone transcreve sua voz.'
+    title: 'Só escreva',
+    body: 'Uma tarefa vira uma sessão do agente no repositório escolhido. Terminou com “?”, é uma pergunta: o agente só lê. Começou com “nota:”, vai para a memória. Ctrl+K de qualquer lugar.'
   },
   {
     target: 'nav-tasks',

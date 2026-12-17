@@ -4,7 +4,7 @@ use crate::util::*;
 use serde_json::Value;
 
 fn acc(provider: &str, product: &str, detected: bool, identity: Option<String>, detail: String, source: &str) -> Account {
-    Account { provider: provider.into(), product: product.into(), detected, identity, detail, source: source.into() }
+    Account { provider: provider.into(), product: product.into(), detected, identity, detail, source: source.into(), profile: None, logged_in: None }
 }
 
 pub fn detect() -> Vec<Account> {
@@ -21,7 +21,12 @@ pub fn detect() -> Vec<Account> {
         };
         let product = if name == "principal" { "Claude Code".to_string() } else { format!("Claude Code · {name}") };
         let src = if name == "principal" { "~/.claude.json".to_string() } else { format!("~/.claude-{name}") };
-        out.push(acc("anthropic", &product, cj.is_some(), oa["emailAddress"].as_str().map(String::from), detail, &src));
+        let logged = claude_logged_in(&dir);
+        let detail = if cj.is_some() && !logged { "login expirado — entre de novo".to_string() } else { detail };
+        let mut a = acc("anthropic", &product, cj.is_some(), oa["emailAddress"].as_str().map(String::from), detail, &src);
+        a.profile = Some(name.clone());
+        a.logged_in = Some(logged);
+        out.push(a);
     }
     let cd = claude_desktop().exists();
     out.push(acc("anthropic", "Claude Desktop", cd, None, if cd { "app instalado (sessões e conectores do claude.ai)".into() } else { "não encontrado".into() }, "%APPDATA%/Claude"));

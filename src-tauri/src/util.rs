@@ -30,6 +30,45 @@ pub fn claude_profiles() -> Vec<(String, PathBuf)> {
 pub fn profile_json(name: &str, dir: &std::path::Path) -> PathBuf {
     if name == "principal" { claude_json() } else { dir.join(".claude.json") }
 }
+/// Se o Pilothouse foi aberto de dentro de uma sessão do Claude Code (app desktop, SDK), ele herda
+/// variáveis do host — p.ex. CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH, que faz o `claude` filho achar que
+/// outro processo renova o login e falhar com "OAuth session expired". Limpa só nesse caso.
+pub fn scrub_host_env() {
+    if std::env::var_os("CLAUDECODE").is_none() && std::env::var_os("CLAUDE_CODE_ENTRYPOINT").is_none() {
+        return;
+    }
+    let keys: Vec<String> = std::env::vars_os().filter_map(|(k, _)| k.into_string().ok()).collect();
+    for k in keys {
+        let host = k == "CLAUDECODE"
+            || k.starts_with("CLAUDE_CODE_")
+            || k.starts_with("CLAUDE_AGENT_SDK")
+            || k.starts_with("CLAUDE_PREVIEW")
+            || matches!(k.as_str(), "CLAUDE_PID" | "CLAUDE_EFFORT" | "AI_AGENT" | "ANTHROPIC_BASE_URL");
+        if host {
+            std::env::remove_var(&k);
+        }
+    }
+}
+
+/// Login do Claude Code num perfil: token de renovação presente e não vencido, ou API key no ambiente.
+pub fn claude_logged_in(dir: &std::path::Path) -> bool {
+    if std::env::var("ANTHROPIC_API_KEY").map(|k| !k.is_empty()).unwrap_or(false) {
+        return true;
+    }
+    let Some(v) = read_json(&dir.join(".credentials.json")) else { return false };
+    let o = &v["claudeAiOauth"];
+    let has = o["refreshToken"].as_str().map(|t| !t.is_empty()).unwrap_or(false);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    let alive = o["refreshTokenExpiresAt"].as_i64().map(|t| t == 0 || t > now).unwrap_or(true);
+    has && alive
+}
+
+/// Pasta de um perfil do Claude Code pelo nome ("principal" → ~/.claude).
+pub fn profile_dir(name: Option<&str>) -> (String, PathBuf) {
+    let n = name.filter(|n| !n.is_empty()).unwrap_or("principal");
+    claude_profiles().into_iter().find(|(p, _)| p == n).unwrap_or_else(|| ("principal".into(), claude_dir()))
+}
+
 pub fn claude_json() -> PathBuf {
     home().join(".claude.json")
 }

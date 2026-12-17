@@ -2,40 +2,36 @@ import { useEffect, useRef, useState } from 'react'
 import { on } from '../api'
 import { useApp } from '../store'
 import { applyTheme, KIND_GLYPH } from '../theme'
-import { KIND_LABEL } from '../util'
 import type { Activation } from '@shared/types'
 
 type Item = Activation & { key: string; bye?: boolean }
 
-const LIFE = 6500
-const MAX = 4
+const LIFE = 4500
+const MAX = 3
 
-/** Ativações recentes (skill, regra, MCP…), cada uma vive alguns segundos e some com fade. */
-export function useActivations(onNew?: (a: Activation[]) => void) {
+/** Ativações recentes (skill, regra, MCP…): cada uma vive alguns segundos e some. */
+export function useActivations() {
   const [items, setItems] = useState<Item[]>([])
   const recent = useRef(new Map<string, number>())
-  const cb = useRef(onNew)
-  cb.current = onNew
 
   useEffect(
     () =>
       on<Activation[]>('activation', (acts) => {
         const now = Date.now()
-        // a mesma regra/skill na mesma sessão aparece uma vez a cada 20 s
         const fresh = acts.filter((a) => {
-          const k = `${a.sessionId}|${a.kind}|${a.name}`
+          // a mesma coisa na mesma sessão aparece uma vez a cada 30 s; MCP, uma vez por servidor a cada minuto
+          const k = a.kind === 'mcp' ? `${a.sessionId}|mcp|${a.name.split(/›|__/)[0].trim()}` : `${a.sessionId}|${a.kind}|${a.name}`
           const last = recent.current.get(k) ?? 0
-          if (now - last < 20_000) return false
+          if (now - last < (a.kind === 'mcp' ? 60_000 : 30_000)) return false
           recent.current.set(k, now)
           return true
         })
         if (!fresh.length) return
-        cb.current?.(fresh)
         const add = fresh.map((a, i) => ({ ...a, key: `${now}-${i}-${a.name}` }))
         setItems((cur) => [...cur, ...add].slice(-MAX))
         for (const it of add) {
           setTimeout(() => setItems((cur) => cur.map((x) => (x.key === it.key ? { ...x, bye: true } : x))), LIFE)
-          setTimeout(() => setItems((cur) => cur.filter((x) => x.key !== it.key)), LIFE + 600)
+          setTimeout(() => setItems((cur) => cur.filter((x) => x.key !== it.key)), LIFE + 500)
         }
       }),
     []
@@ -43,33 +39,43 @@ export function useActivations(onNew?: (a: Activation[]) => void) {
   return items
 }
 
-export function ActPill({ a, demo }: { a: Item; demo?: boolean }) {
-  const what = a.kind === 'rule' ? 'contexto' : KIND_LABEL[a.kind] ?? a.kind
+const VERB: Record<string, string> = {
+  skill: 'usou',
+  rule: 'seguiu',
+  memory: 'lembrou',
+  mcp: 'chamou',
+  subagent: 'delegou a',
+  hook: 'hook'
+}
+
+function short(a: Activation) {
+  const n = a.kind === 'rule' ? a.name.split(/[\\/]/).pop()! : a.kind === 'mcp' ? a.name.replace(/^mcp__/, '').replace('__', ' › ') : a.name.split(':').pop()!
+  return n
+}
+
+export function Notice({ a, demo }: { a: Item; demo?: boolean }) {
   return (
-    <div className={'act' + (a.bye ? ' bye' : '') + (demo ? ' demo' : '')} title={a.detail ?? ''}>
-      <span className="g">{KIND_GLYPH[a.kind] ?? '·'}</span>
-      <span className="k">{what}</span>
-      <span className="ellipsis">{a.name}</span>
-      {a.repo && <span className="w ellipsis">· {a.repo}</span>}
+    <div className={'notice' + (a.bye ? ' bye' : '') + (demo ? ' demo' : '')} title={[a.repo, a.detail].filter(Boolean).join(' · ')}>
+      {KIND_GLYPH[a.kind] ?? '·'} {VERB[a.kind] ?? a.kind} {short(a)}
     </div>
   )
 }
 
-/** Avisos dentro do app: no centro, logo acima da caixa de texto. */
-export function ActStack() {
+/** Avisos dentro do app: texto mono pequeno no canto inferior direito. */
+export function Notices() {
   const items = useActivations()
   const { tour } = useApp()
   return (
-    <div className="acts" data-tour="acts">
-      {tour === 'main' && items.length === 0 && <ActPill demo a={{ key: 'demo', sessionId: '', session: '', repo: 'meu-repo', agent: '', kind: 'skill', name: 'code-review', ts: '' }} />}
+    <div className="notices" data-tour="acts">
+      {tour === 'main' && items.length === 0 && <Notice demo a={{ key: 'demo', sessionId: '', session: '', repo: '', agent: '', kind: 'skill', name: 'code-review', ts: '' }} />}
       {items.map((a) => (
-        <ActPill key={a.key} a={a} />
+        <Notice key={a.key} a={a} />
       ))}
     </div>
   )
 }
 
-/** Janela HUD: transparente, sempre no topo, sem cliques. */
+/** Janela HUD (fora do app): transparente, sempre no topo, sem cliques. */
 export function Hud({ corner }: { corner: string }) {
   const [c, setC] = useState(corner)
   const items = useActivations()
@@ -82,7 +88,7 @@ export function Hud({ corner }: { corner: string }) {
   return (
     <div className={cls}>
       {list.map((a) => (
-        <ActPill key={a.key} a={a} />
+        <Notice key={a.key} a={a} />
       ))}
     </div>
   )

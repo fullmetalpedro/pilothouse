@@ -82,6 +82,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [toast])
 
   const go = useCallback((p: Page) => {
+    setOpenSession(null)
     setPage(p)
     localStorage.setItem('ph.page', p)
   }, [])
@@ -99,7 +100,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setOpenSession,
       toast,
       composerFocusTick,
-      focusComposer: () => setTick((t) => t + 1),
+      focusComposer: () => {
+        if (!openSession) go('agents')
+        setTick((t) => t + 1)
+      },
       composerPreset,
       presetComposer: (p) => {
         setPreset(p)

@@ -70,7 +70,7 @@ pub fn run_now(id: &str) -> bool {
     let name = r.name.clone();
     let prompt = format!("[Rotina Pilothouse: {}]\n{}", r.name, r.prompt);
     let cwd = r.repo.clone().unwrap_or_else(|| path_str(&home()));
-    agent::run(format!("routine:{id}:{}", now_ms()), prompt, cwd, move |c: StreamChunk| {
+    agent::run(format!("routine:{id}:{}", now_ms()), prompt, cwd, Default::default(), move |c: StreamChunk| {
         if let Some(d) = &c.delta {
             out.lock().unwrap().push_str(d);
         }

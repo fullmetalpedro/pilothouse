@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { Smartphone, KeyRound, UserCheck, Copy, ShieldCheck, Trash2, Webhook, Globe, Wifi, RefreshCw, Check, X, Plug, Plus } from 'lucide-react'
 import { useApp, useLoad } from '../store'
-import { call, open } from '../api'
+import { call, on, open } from '../api'
 import { PageHead, Switch } from '../components/ui'
 import { ago, AGENT_LABEL } from '../util'
 import type { Account, ApiKeyStatus, RemoteStatus, Catalog } from '@shared/types'
@@ -39,13 +39,24 @@ export function ConnectionsPage() {
   const addClaude = async () => {
     try {
       await call('accounts:addClaude', { name: addName })
-      toast('Terminal aberto: rode /login nele. A conta aparece aqui depois do login.')
+      toast('O navegador abriu: confirme o login lá.')
       setAddName(null)
-      setTimeout(() => void accounts.reload(), 4000)
     } catch (e) {
       toast(String(e), true)
     }
   }
+
+  const [loggingIn, setLoggingIn] = useState<string | null>(null)
+  useEffect(
+    () =>
+      on<{ ok: boolean; message: string }>('login', (res) => {
+        setLoggingIn(null)
+        toast(res.ok ? 'Conta conectada' : res.message || 'Login não concluído', !res.ok)
+        void accounts.reload()
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
 
   // contagem regressiva do código de pareamento
   const [, tick] = useState(0)
@@ -101,12 +112,25 @@ export function ConnectionsPage() {
         {found.map((a) => (
           <div key={a.provider + a.product} className="card pad col gap4">
             <div className="row">
-              <span className={'dot ' + (a.identity ? 'live' : 'idle')} />
+              <span className={'dot ' + (a.loggedIn === false ? 'ask' : a.identity ? 'live' : 'idle')} />
               <b className="grow">{a.product}</b>
               <span className="muted mono" style={{ fontSize: 10.5 }}>{PROVIDER[a.provider]}</span>
             </div>
             {a.identity && <div className="mono ellipsis" style={{ fontSize: 12 }}>{a.identity}</div>}
             <div className="muted" style={{ fontSize: 12.5 }}>{a.detail}</div>
+            {a.loggedIn === false && (
+              <button
+                className="btn sm primary"
+                style={{ alignSelf: 'flex-start' }}
+                disabled={loggingIn === a.profile}
+                onClick={() => {
+                  setLoggingIn(a.profile ?? 'principal')
+                  void call('claude:login', { profile: a.profile })
+                }}
+              >
+                {loggingIn === a.profile ? 'esperando o navegador…' : 'Entrar'}
+              </button>
+            )}
             <div className="muted mono ellipsis" style={{ fontSize: 10.5 }} title={a.source}>
               {a.source}
             </div>
@@ -125,14 +149,14 @@ export function ConnectionsPage() {
       <div className="h2 row" style={{ marginBottom: 4 }}>
         <KeyRound size={16} /> <span className="grow">Conectar manualmente</span>
         {addName === null ? (
-          <button className="btn sm" onClick={() => setAddName('')} title="Cria um perfil separado do Claude Code (CLAUDE_CONFIG_DIR) e abre um terminal para você fazer /login">
+          <button className="btn sm" onClick={() => setAddName('')} title="Cria um perfil separado do Claude Code e abre o login no navegador">
             <Plus size={12} /> conta Claude Code
           </button>
         ) : (
           <span className="row gap4">
             <input className="input" autoFocus style={{ width: 160, height: 26 }} placeholder="nome (ex.: trabalho)" value={addName} onChange={(e) => setAddName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addClaude()} />
             <button className="btn sm primary" disabled={!addName.trim()} onClick={addClaude}>
-              criar e fazer login
+              criar e entrar
             </button>
             <button className="btn sm ghost icon" onClick={() => setAddName(null)}>
               <X size={12} />

@@ -14,7 +14,8 @@ import { RoutinesPage } from './pages/Routines'
 import { ConnectionsPage } from './pages/Connections'
 import { TranscriptsPage } from './pages/Transcripts'
 import { SettingsPage } from './pages/Settings'
-import { SessionDrawer } from './pages/SessionDrawer'
+import { ChatView } from './components/Chat'
+import { Notices } from './components/Hud'
 
 const NAV: { id: Page; label: string; icon: any; key: string; group: string }[] = [
   { id: 'agents', label: 'Agentes', icon: Bot, key: '1', group: 'trabalho' },
@@ -70,9 +71,9 @@ function TreeNode(p: { id: string; open: boolean; onToggle: () => void; label: s
   )
 }
 
-function SessionLeaf({ s, onOpen }: { s: AgentSession; onOpen: () => void }) {
+function SessionLeaf({ s, onOpen, active }: { s: AgentSession; onOpen: () => void; active?: boolean }) {
   return (
-    <div className="leaf click" onClick={onOpen} title={s.title}>
+    <div className={'leaf click' + (active ? ' active' : '')} onClick={onOpen} title={s.title}>
       <span className={'dot ' + (s.attention === 'asking' ? 'ask' : s.status === 'live' ? 'live' : '')} />
       <span className="ellipsis grow">{s.title}</span>
     </div>
@@ -160,6 +161,8 @@ function Shell() {
       } else if (e.ctrlKey && /^[1-8]$/.test(e.key)) {
         e.preventDefault()
         go(NAV[Number(e.key) - 1].id)
+      } else if (e.key === 'Escape' && openSession && !(document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement)) {
+        setOpenSession(null)
       } else if (e.key === 'F11') {
         e.preventDefault()
         void win.toggleMaximize()
@@ -167,7 +170,7 @@ function Shell() {
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
-  }, [pinned, setSettings, go, focusComposer])
+  }, [pinned, setSettings, go, focusComposer, openSession, setOpenSession])
 
   const live = snap.sessions.filter((s) => s.status === 'live').length
   const asking = snap.sessions.filter((s) => s.attention === 'asking').length
@@ -215,7 +218,7 @@ function Shell() {
                 </div>
               )}
               {t.sessions.slice(0, 4).map((x) => (
-                <SessionLeaf key={x.id} s={x} onOpen={() => setOpenSession(x.id)} />
+                <SessionLeaf key={x.id} s={x} active={openSession === x.id} onOpen={() => setOpenSession(x.id)} />
               ))}
             </div>
           ))}
@@ -299,7 +302,7 @@ function Shell() {
               count={general.length}
             >
               {general.slice(0, 8).map((x) => (
-                <SessionLeaf key={x.id} s={x} onOpen={() => setOpenSession(x.id)} />
+                <SessionLeaf key={x.id} s={x} active={openSession === x.id} onOpen={() => setOpenSession(x.id)} />
               ))}
             </TreeNode>
           )}
@@ -326,9 +329,15 @@ function Shell() {
 
       <div className="frame">
         <main className="content">
-          <PageHost page={page} />
-          <Composer />
-          {openSession && <SessionDrawer id={openSession} onClose={() => setOpenSession(null)} />}
+          {openSession ? (
+            <ChatView id={openSession} />
+          ) : (
+            <>
+              <PageHost page={page} />
+              {page === 'agents' && <Composer />}
+            </>
+          )}
+          <Notices />
         </main>
       </div>
       <Tour />

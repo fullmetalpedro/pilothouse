@@ -168,7 +168,7 @@ impl Default for Settings {
             sidebar_pinned: true,
             composer_provider: "anthropic".into(),
             composer_model: models,
-            agent_permission_mode: "default".into(),
+            agent_permission_mode: "acceptEdits".into(),
             ado: AdoConfig::default(),
             jira_base_url: String::new(),
             remote_enabled: true,
@@ -286,6 +286,12 @@ pub struct Account {
     pub identity: Option<String>,
     pub detail: String,
     pub source: String,
+    /// perfil do Claude Code ("principal" ou o nome) — só nas contas Claude Code
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// login válido no CLI (None quando não se aplica)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logged_in: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -423,4 +429,10 @@ pub struct StreamChunk {
     pub done: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// id da sessão do Claude Code (vem no init); o chat usa para abrir a conversa certa
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
+    /// perfil que precisa entrar na conta (o chat mostra o botão "entrar")
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needs_login: Option<String>,
 }

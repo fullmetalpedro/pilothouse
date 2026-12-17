@@ -279,7 +279,7 @@ Connection: close
             let repo = sessions::snapshot().repos.into_iter().find(|r| Some(r.path.as_str()) == b["repo"].as_str());
             match (repo, prompt.is_empty()) {
                 (Some(r), false) => {
-                    crate::agent::run(format!("remote:{}", now_ms()), prompt, r.path, |_| {});
+                    crate::agent::run(format!("remote:{}", now_ms()), prompt, r.path, Default::default(), |_| {});
                     let _ = req.respond(json_resp(200, json!({ "ok": true })));
                 }
                 _ => {

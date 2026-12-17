@@ -4,6 +4,7 @@ mod accounts;
 mod ado;
 mod agent;
 mod catalog;
+mod chat;
 mod hud;
 mod llm;
 mod memory;
@@ -173,9 +174,16 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
         }
         "agent:available" => ok(agent::find_claude().is_some()),
         "agent:run" => {
-            agent::run(s(&a, "streamId"), s(&a, "prompt"), s(&a, "cwd"), |c| emit("stream", c));
+            let opt = |k: &str| a[k].as_str().filter(|v| !v.is_empty()).map(String::from);
+            let opts = agent::RunOpts { resume: opt("resume"), mode: opt("mode"), profile: opt("profile") };
+            agent::run(s(&a, "streamId"), s(&a, "prompt"), s(&a, "cwd"), opts, |c| emit("stream", c));
             ok(true)
         }
+        "claude:login" => {
+            agent::login(a["profile"].as_str().map(String::from), |ok, msg| emit("login", json!({ "ok": ok, "message": msg })));
+            ok(true)
+        }
+        "session:messages" => ok(chat::messages(&s(&a, "file"))),
         "agent:stop" => {
             agent::stop(&s(&a, "streamId"));
             ok(true)
@@ -187,15 +195,15 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
         "sysrule:status" => ok(sysrule::apply(&store::settings()).into_iter().map(|(who, path, on)| json!({ "agent": who, "path": path, "active": on })).collect::<Vec<_>>()),
         "sysrule:default" => ok(sysrule::DEFAULT),
         "accounts:addClaude" => {
-            // novo perfil do Claude Code: ~/.claude-<nome>, e um terminal com CLAUDE_CONFIG_DIR para fazer /login
+            // novo perfil do Claude Code: ~/.claude-<nome>; o login abre no navegador (claude auth login)
             let name = util::slugify(&s(&a, "name"));
             if name.is_empty() {
                 return Err("dê um nome à conta (ex.: trabalho)".into());
             }
             let dir = util::home().join(format!(".claude-{name}"));
             std::fs::create_dir_all(dir.join("projects")).map_err(|e| e.to_string())?;
-            agent::open_terminal(&util::path_str(&util::home()), true, Some(&dir))?;
             sysrule::apply(&store::settings());
+            agent::login(Some(name.clone()), |ok, msg| emit("login", json!({ "ok": ok, "message": msg })));
             ok(util::path_str(&dir))
         }
 
@@ -289,6 +297,7 @@ fn focus_main(app: &AppHandle) {
 }
 
 pub fn run() {
+    util::scrub_host_env();
     use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
     let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
     tauri::Builder::default()
