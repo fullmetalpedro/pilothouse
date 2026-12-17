@@ -67,8 +67,8 @@ estão no **[INSTALL.md](INSTALL.md)** (escrito para que um agente consiga segui
 
 | | Instalador | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.0_x64-setup.exe` | por usuário, sem admin, ~4 MB |
-| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.0_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.1_x64-setup.exe` | por usuário, sem admin, ~4 MB |
+| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.1_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
 
 Para conversar com os agentes é preciso o [Claude Code](https://docs.claude.com/en/docs/claude-code). Sessões
 do Codex e do Gemini CLI aparecem quando existem.

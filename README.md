@@ -66,8 +66,8 @@ troubleshooting are in **[INSTALL.md](INSTALL.md)**, written so an agent can fol
 
 | | Installer | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.0_x64-setup.exe` | per-user, no admin, ~4 MB |
-| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.0_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.1_x64-setup.exe` | per-user, no admin, ~4 MB |
+| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.1_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
 
 Chatting with agents requires [Claude Code](https://docs.claude.com/en/docs/claude-code). Codex and Gemini CLI
 sessions are shown when present.

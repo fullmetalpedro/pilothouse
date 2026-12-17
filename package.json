@@ -1,7 +1,7 @@
 {
   "name": "pilothouse",
   "productName": "Pilothouse",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Harness de observabilidade para agentes de IA no dia a dia do dev (Tauri + Rust + React).",
   "author": "Pilothouse",
   "license": "MIT",

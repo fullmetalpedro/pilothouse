@@ -26,7 +26,7 @@ offers a **Sign in** button that opens the browser (**user step**: the user conf
 
 ```powershell
 # from the repo root
-Start-Process .\releases\Pilothouse_0.1.0_x64-setup.exe -ArgumentList '/S' -Wait
+Start-Process .\releases\Pilothouse_0.1.1_x64-setup.exe -ArgumentList '/S' -Wait
 ```
 
 Installs per user (no admin) to `%LOCALAPPDATA%\Pilothouse\`. Drop `/S` for the normal wizard.
@@ -35,7 +35,7 @@ Installs per user (no admin) to `%LOCALAPPDATA%\Pilothouse\`. Drop `/S` for the 
 
 ```powershell
 Test-Path "$env:LOCALAPPDATA\Pilothouse\pilothouse.exe"
-Get-FileHash .\releases\Pilothouse_0.1.0_x64-setup.exe -Algorithm SHA256   # compare with releases/SHA256SUMS.txt
+Get-FileHash .\releases\Pilothouse_0.1.1_x64-setup.exe -Algorithm SHA256   # compare with releases/SHA256SUMS.txt
 ```
 
 ### macOS 11+

@@ -1,1 +1,1 @@
-f1d12358c0c90983416401dba059dc473acdc42e1d9c35a58bc4804a3c9ba7d9 *Pilothouse_0.1.0_x64-setup.exe
+5de3a261fe779be52ce25c7c378e6b8929f7b84052605f343df3383de80a2efe *Pilothouse_0.1.1_x64-setup.exe
