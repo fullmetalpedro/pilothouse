@@ -219,6 +219,8 @@ export function Chart({ src }: { src: string }) {
 }
 
 // ---------- HTML/SVG isolado (animações, canvas, visualizações) ----------
+/** Sem rede e sem arquivos locais: o visual do agente só desenha (scripts e estilos inline, imagens data:). */
+export const SANDBOX_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:">`
 let seq = 0
 export function Sandbox({ kind, src }: { kind: 'html' | 'svg'; src: string }) {
   const id = useRef(`sb${++seq}`).current
@@ -233,7 +235,7 @@ export function Sandbox({ kind, src }: { kind: 'html' | 'svg'; src: string }) {
   }, [id])
   const cs = getComputedStyle(document.documentElement)
   const v = (n: string) => cs.getPropertyValue(n).trim()
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
+  const doc = `<!doctype html><html><head><meta charset="utf-8">${SANDBOX_CSP}<style>
     :root{color-scheme:${document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'}}
     html,body{margin:0;background:${v('--panel-2')};color:${v('--ink')};font:13px/1.5 ${v('--sans') || 'sans-serif'}}
     body{padding:12px;overflow:auto} svg{max-width:100%;height:auto}

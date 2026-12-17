@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ExternalLink, X } from 'lucide-react'
 import { call, open } from '../api'
-import { Rich, fileUrl } from './Rich'
+import { Rich, fileUrl, SANDBOX_CSP } from './Rich'
 import { useT, tn, locale } from '../i18n'
 import type { ChatItem } from './Chat'
 
@@ -259,7 +259,7 @@ export function Preview({ path, stamp }: { path: string; stamp?: string }) {
     return (
       <>
         {toggle}
-        <iframe className="pv-frame" title="html" sandbox="allow-scripts" srcDoc={p.text} />
+        <iframe className="pv-frame" title="html" sandbox="allow-scripts" srcDoc={SANDBOX_CSP + p.text} />
       </>
     )
   if (kind === 'csv' && !code)
