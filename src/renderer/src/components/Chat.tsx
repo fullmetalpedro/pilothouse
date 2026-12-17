@@ -247,7 +247,7 @@ function LiveRun({ r }: { r: Run }) {
           )}
           {r.text && (
             <div className="msg">
-              <Md text={r.text.replace(/<!--\s*pilothouse[^>]*-->/g, '')} />
+              <Md text={r.text.replace(/<!--\s*pilothouse[^>]*-->/g, '').replace(/^[ \t]*(pilothouse\s*:\s*)?tarefa\s*=\s*"[^"<>]{1,120}"[ \t]*$/gim, '').trim()} />
             </div>
           )}
           {!r.done && <div className="working">trabalhando…</div>}

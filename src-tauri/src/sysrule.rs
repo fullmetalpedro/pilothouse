@@ -8,35 +8,45 @@ use regex::Regex;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+// O Claude Code tira comentários HTML do CLAUDE.md antes de ler: por isso a regra descreve o
+// comentário em palavras em vez de mostrar um modelo com <!-- -->.
 pub const DEFAULT: &str = r#"## Organização das sessões (Pilothouse)
-Esta máquina organiza as sessões de agentes por repositório e tarefa. Na primeira resposta de cada sessão, e sempre que o trabalho mudar de tarefa, inclua numa linha própria, sem comentar sobre ela:
+Esta máquina organiza as sessões de agentes por repositório e tarefa. Na primeira resposta de cada sessão, e sempre que o trabalho mudar de tarefa, escreva numa linha própria um comentário HTML invisível, sem comentar sobre ele. O comentário abre com os quatro caracteres menor-que, exclamação, hífen, hífen; depois vem pilothouse: tarefa="…"; e fecha com hífen, hífen, maior-que.
 
-<!-- pilothouse: tarefa="ID e nome curto" -->
+- Se houver card (Azure DevOps, Jira…), o valor começa pelo id, p.ex. AB#48213 Ajustar login.
+- Sem card, um nome curto do que está sendo feito, p.ex. Refatorar fila de notas.
+- Para análise, pergunta ou pesquisa que não é de um repositório ou tarefa específica: geral.
+- Não repita o comentário enquanto a tarefa for a mesma."#;
 
-- Se houver card (Azure DevOps, Jira…), comece pelo id: tarefa="AB#48213 Ajustar login".
-- Sem card, use um nome curto do que está sendo feito: tarefa="Refatorar fila de notas".
-- Para análise, pergunta ou pesquisa que não é de um repositório ou tarefa específica: tarefa="geral".
-- Não repita a linha enquanto a tarefa for a mesma."#;
+/// Versões antigas da regra (com o modelo em comentário, que o Claude Code apagava): trocadas pela atual.
+fn is_old_rule(r: &str) -> bool {
+    r.contains("<!-- pilothouse: tarefa=")
+}
+
+/// Texto da regra a gravar.
+pub fn rule_text(s: &Settings) -> String {
+    if is_old_rule(&s.system_rule) { DEFAULT.to_string() } else { s.system_rule.trim().to_string() }
+}
 
 const BEGIN: &str = "<!-- pilothouse:begin · bloco mantido pelo Pilothouse (edite em Configurações → Regra do sistema) -->";
 const END: &str = "<!-- pilothouse:end -->";
 
 fn re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r#"(?i)<!--\s*pilothouse\s*:?\s*tarefa\s*[=:]\s*"([^"<>]{1,120})"\s*-->"#).unwrap())
+    R.get_or_init(|| Regex::new(r#"(?im)<!--\s*pilothouse\s*:?\s*tarefa\s*[=:]\s*"([^"<>]{1,120})"\s*-->|^[ \t]*(?:pilothouse\s*:\s*)?tarefa\s*=\s*"([^"<>]{1,120})"[ \t]*\r?$\n?"#).unwrap())
 }
 
 /// Última tarefa declarada num texto do agente.
 pub fn scan_tag(text: &str) -> Option<String> {
-    if !text.contains("pilothouse") {
+    if !text.contains("tarefa") {
         return None;
     }
-    re().captures_iter(text).last().map(|c| c[1].trim().to_string()).filter(|t| !t.is_empty() && t != "ID e nome curto")
+    re().captures_iter(text).last().and_then(|c| c.get(1).or(c.get(2))).map(|m| m.as_str().trim().to_string()).filter(|t| !t.is_empty() && t != "ID e nome curto")
 }
 
 /// Tira a linha `<!-- pilothouse: tarefa="…" -->` do texto mostrado no chat.
 pub fn strip_tag(text: &str) -> std::borrow::Cow<'_, str> {
-    if !text.contains("pilothouse") {
+    if !text.contains("tarefa") {
         return std::borrow::Cow::Borrowed(text);
     }
     re().replace_all(text, "")
@@ -90,9 +100,10 @@ pub fn apply(s: &Settings) -> Vec<(String, String, bool)> {
     for (who, path) in targets() {
         let cur = std::fs::read_to_string(&path).unwrap_or_default();
         let base = strip(&cur);
-        let next = if s.system_rule_enabled && !s.system_rule.trim().is_empty() {
+        let rule = rule_text(s);
+        let next = if s.system_rule_enabled && !rule.is_empty() {
             let sep = if base.trim().is_empty() { "" } else { "\n\n" };
-            format!("{}{sep}{BEGIN}\n{}\n{END}\n", base.trim_end(), s.system_rule.trim())
+            format!("{}{sep}{BEGIN}\n{}\n{END}\n", base.trim_end(), rule)
         } else {
             base.clone()
         };
@@ -114,6 +125,12 @@ mod tests {
     fn scans_and_strips() {
         assert_eq!(scan_tag("ok\n<!-- pilothouse: tarefa=\"AB#12 Login\" -->\nfeito").as_deref(), Some("AB#12 Login"));
         assert_eq!(scan_tag("<!-- pilothouse: tarefa=\"ID e nome curto\" -->"), None);
+        // linha solta (quando o agente não viu o modelo em comentário)
+        let txt = "tarefa=\"AB#4821 Revisar fila.py\"\n\nVou revisar.";
+        assert_eq!(scan_tag(txt).as_deref(), Some("AB#4821 Revisar fila.py"));
+        assert_eq!(strip_tag(txt).trim(), "Vou revisar.");
+        assert_eq!(scan_tag("a variável tarefa=\"x\" no meio da frase"), None);
+        assert!(!DEFAULT.contains("<!--"));
         let doc = format!("# meu\n\n{BEGIN}\nx\n{END}\n\nfim");
         assert_eq!(strip(&doc), "# meu\n\nfim");
         let t = tag_to_task("AB#48213 Ajustar login", &Settings::default());

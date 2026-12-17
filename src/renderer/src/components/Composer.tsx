@@ -10,7 +10,7 @@ import type { AgentSession } from '@shared/types'
 const NOTE = /^(#\s*|nota\s*:?\s+|anot[ae]\s*:?\s+|lembr[ae](?:r)?\s*:?\s+|memoriz[ae]\s*:?\s+)/i
 
 export function Composer({ session, base }: { session?: AgentSession; base?: number }) {
-  const { snap, settings, repoFilter, composerFocusTick, composerPreset, toast, setOpenSession } = useApp()
+  const { snap, repoFilter, composerFocusTick, composerPreset, toast, setOpenSession } = useApp()
   const runs = useRuns()
   const [text, setText] = useState('')
   const [focus, setFocus] = useState(false)
@@ -150,7 +150,6 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
             </select>
           )}
           <span className="grow" />
-          <span className="composer-hint">{settings && (focus || text) ? '? pergunta · nota: anota' : ''}</span>
           <button className={'mic-btn' + (rec ? ' rec' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => void toggleMic()} title={rec ? 'Parar e transcrever' : 'Ditar'}>
             <Mic size={14} />
           </button>
