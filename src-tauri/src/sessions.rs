@@ -25,6 +25,8 @@ struct ParseState {
     custom_title: Option<String>,
     agent_name: Option<String>,
     tool_names: HashMap<String, String>,
+    /// mensagens por pasta de trabalho: um `cd` no meio da sessão não muda o repo dela
+    cwd_counts: HashMap<String, u32>,
 }
 
 struct Inner {
@@ -184,7 +186,7 @@ fn ev(ts: &str, kind: &str, name: impl Into<String>, detail: Option<String>) -> 
 fn ingest(st: &mut ParseState, o: &Value) {
     let ts = o["timestamp"].as_str().unwrap_or("").to_string();
     if let Some(c) = o["cwd"].as_str() {
-        st.s.cwd = c.to_string();
+        *st.cwd_counts.entry(c.to_string()).or_insert(0) += 1;
     }
     if let Some(b) = o["gitBranch"].as_str() {
         if b != "HEAD" && !b.is_empty() {
@@ -389,6 +391,10 @@ fn parse_claude(states: &mut HashMap<String, ParseState>, f: &FileInfo) -> Optio
         return None;
     }
     let mut s = st.s.clone();
+    // o repo da sessão é a pasta onde ela passou mais tempo (empate: a primeira vista fica)
+    if let Some((c, _)) = st.cwd_counts.iter().max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0))) {
+        s.cwd = c.clone();
+    }
     s.title = st.custom_title.clone().or(st.agent_name.clone()).or(st.first_prompt.clone()).unwrap_or_else(|| s.id.chars().take(8).collect());
     let mut rules: Vec<RuleHit> = st.rule_order.iter().filter_map(|p| st.rule_map.get(p).cloned()).collect();
     rules.sort_by(|a, b| b.count.cmp(&a.count));
