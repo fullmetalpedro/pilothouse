@@ -1,7 +1,7 @@
 // Painel de arquivos do chat: o que o agente leu, editou e criou nesta sessão, com as alterações
 // (antes → depois) e a prévia do arquivo: markdown, código/texto, imagem, vídeo, áudio, PDF, HTML, CSV.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ExternalLink, X } from 'lucide-react'
+import { ExternalLink, FolderOpen, X } from 'lucide-react'
 import { call, open } from '../api'
 import { Rich, fileUrl, SANDBOX_CSP } from './Rich'
 import { useT, tn, locale } from '../i18n'
@@ -77,6 +77,9 @@ export function FilePanel({ files, selected, onSelect, onClose, live }: { files:
             <span className="fp-name ellipsis" title={cur.path}>
               {cur.name}
             </span>
+            <button className="btn sm ghost icon" title={t('Mostrar na pasta')} onClick={() => void open.reveal(cur.path)}>
+              <FolderOpen size={12} />
+            </button>
             <button className="btn sm ghost icon" title={t('Abrir fora do app')} onClick={() => void open.path(cur.path)}>
               <ExternalLink size={12} />
             </button>

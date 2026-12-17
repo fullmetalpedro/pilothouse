@@ -1,5 +1,7 @@
 // Chat, painel de arquivos e respostas ricas.
 export const en: Record<string, string> = {
+  "Mostrar na pasta": "Show in folder",
+  "Não encontrei {caminho}": "Couldn’t find {caminho}",
   "A conta principal precisa entrar de novo. O navegador abre, você confirma e a mensagem é enviada sozinha.": "Your main account needs to sign in again. Your browser will open — confirm there and your message goes out on its own.",
   "A conta “{nome}” precisa entrar de novo. O navegador abre, você confirma e a mensagem é enviada sozinha.": "The “{nome}” account needs to sign in again. Your browser will open — confirm there and your message goes out on its own.",
   "Abrir a pasta": "Open folder",
@@ -40,6 +42,8 @@ export const en: Record<string, string> = {
   "{n} ações": "{n} actions",
 }
 export const fr: Record<string, string> = {
+  "Mostrar na pasta": "Afficher dans le dossier",
+  "Não encontrei {caminho}": "Introuvable : {caminho}",
   "A conta principal precisa entrar de novo. O navegador abre, você confirma e a mensagem é enviada sozinha.": "Votre compte principal doit se reconnecter. Le navigateur s’ouvre : confirmez, et le message part tout seul.",
   "A conta “{nome}” precisa entrar de novo. O navegador abre, você confirma e a mensagem é enviada sozinha.": "Le compte « {nome} » doit se reconnecter. Le navigateur s’ouvre : confirmez, et le message part tout seul.",
   "Abrir a pasta": "Ouvrir le dossier",

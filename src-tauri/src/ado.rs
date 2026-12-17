@@ -179,7 +179,9 @@ mod tests {
     fn https_nao_derruba() {
         // regressão: sem o provedor native-tls o ureq entrava em pânico e derrubava o app
         let r = super::agent().get("https://dev.azure.com/_apis/connectionData").call();
-        // offline dá Err, o que é ok: o teste só falha se a chamada entrar em pânico
-        let _ = r;
+        // offline dá Err de rede, o que é ok; erro de TLS (sem certificados do sistema) não
+        if let Err(e) = &r {
+            assert!(!e.to_string().to_lowercase().contains("tls"), "{e}");
+        }
     }
 }

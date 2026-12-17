@@ -73,6 +73,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     tRef.current = window.setTimeout(() => setToast(null), err ? 6000 : 2800)
   }, [])
 
+  useEffect(() => {
+    // avisos vindos de fora do React (ex.: caminho clicado no chat que não existe)
+    const f = (e: Event) => {
+      const d = (e as CustomEvent<{ msg: string; err?: boolean }>).detail
+      toast(d.msg, d.err)
+    }
+    window.addEventListener('ph:toast', f)
+    return () => window.removeEventListener('ph:toast', f)
+  }, [toast])
+
   const setSettings = useCallback(async (patch: Partial<Settings>) => {
     try {
       const s = await call<Settings>('settings:set', { patch })

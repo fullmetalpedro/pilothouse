@@ -2,6 +2,7 @@
 //! sempre fora da thread principal (spawn_blocking), para a UI nunca travar.
 mod accounts;
 mod ado;
+mod linkprev;
 mod agent;
 mod catalog;
 mod chat;
@@ -248,6 +249,21 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
         "remote:hooks" => ok(remote::set_hooks(a["install"].as_bool().unwrap_or(true))?),
         "remote:tailscale" => ok(remote::tailscale_serve(a["on"].as_bool().unwrap_or(true))?),
 
+        "link:preview" => linkprev::preview(&s(&a, "url")),
+        "path:kind" => {
+            // caminho citado no chat: arquivo abre no painel, pasta abre no explorador
+            let raw = s(&a, "path");
+            let p = match raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\")) {
+                Some(rest) => crate::util::home().join(rest),
+                None => std::path::PathBuf::from(&raw),
+            };
+            let kind = match std::fs::metadata(&p) {
+                Ok(m) if m.is_dir() => "dir",
+                Ok(_) => "file",
+                Err(_) => "missing",
+            };
+            ok(json!({ "kind": kind, "path": p.to_string_lossy() }))
+        }
         "file:preview" => {
             // painel de arquivos do chat: texto (até 1,5 MB) ou aviso de binário
             let p = std::path::PathBuf::from(s(&a, "path"));

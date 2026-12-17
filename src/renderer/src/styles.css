@@ -2399,3 +2399,145 @@ html.hud body {
 .rich th code {
   white-space: nowrap;
 }
+
+/* ---------- links, caminhos e prévias no chat ---------- */
+.rich a.fpath,
+.ulink {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-4);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.rich a.fpath code {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--ink-4);
+  text-underline-offset: 3px;
+}
+.rich a.fpath:hover code {
+  text-decoration-color: var(--ink);
+}
+.rich a.fpath:hover,
+.ulink:hover {
+  text-decoration-color: var(--ink);
+}
+.lcards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  white-space: normal;
+}
+.lcard {
+  display: flex;
+  gap: 12px;
+  max-width: 460px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink-4);
+  border-radius: var(--r2);
+  background: var(--panel-2);
+  color: var(--ink);
+  text-decoration: none !important;
+  cursor: pointer;
+  animation: lc-in 0.25s ease both;
+  transition: border-color 0.15s;
+}
+.lcard:hover {
+  border-color: var(--line-2);
+  border-left-color: var(--ink-2);
+}
+.lcard.video {
+  flex-direction: column;
+  gap: 8px;
+  max-width: 400px;
+}
+.lc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.lc-site {
+  font: 10.5px/1.4 var(--mono);
+  color: var(--ink-3);
+}
+.lc-title {
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lc-desc {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lc-img {
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: var(--r1, 4px);
+  flex: none;
+  border: 0 !important;
+  margin: 0 !important;
+}
+.lc-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r2);
+  overflow: hidden;
+  background: #000;
+}
+.lc-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  max-width: none !important;
+}
+.lc-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  backdrop-filter: blur(4px);
+  transition: transform 0.15s, background 0.15s;
+}
+.lcard:hover .lc-play {
+  transform: scale(1.08);
+  background: rgba(0, 0, 0, 0.8);
+}
+.lc-image {
+  max-width: 320px;
+  max-height: 240px;
+  border-radius: var(--r2);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+@keyframes lc-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}

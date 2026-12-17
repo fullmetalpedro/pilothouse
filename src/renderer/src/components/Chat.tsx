@@ -9,6 +9,7 @@ import { AGENT_LABEL } from '../util'
 import { KIND_GLYPH } from '../theme'
 import type { AgentSession } from '@shared/types'
 import { FilePanel, touchedFiles } from './FilePanel'
+import { LinkCtx, Linkify, LinkCards } from './Links'
 import { t, tn, useT } from '../i18n'
 
 export interface ChatItem {
@@ -122,6 +123,7 @@ export function ChatView({ id }: { id: string }) {
   const title = s?.title ?? pendingRun?.prompt ?? ''
 
   return (
+    <LinkCtx.Provider value={{ base: s?.repo ?? s?.cwd ?? pendingRun?.cwd, previews: true }}>
     <div className="chat">
       <div className="chat-main">
       <header className="chat-head">
@@ -177,7 +179,8 @@ export function ChatView({ id }: { id: string }) {
               <ToolGroup key={i} items={g.items} />
             ) : g.item.role === 'user' ? (
               <div key={i} className="msg user">
-                {g.item.text}
+                <Linkify text={g.item.text} />
+                <LinkCards text={g.item.text} />
               </div>
             ) : (
               <div key={i} className="msg">
@@ -206,6 +209,7 @@ export function ChatView({ id }: { id: string }) {
         />
       )}
     </div>
+    </LinkCtx.Provider>
   )
 }
 

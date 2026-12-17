@@ -34,6 +34,7 @@ fn book() -> &'static HashMap<&'static str, (&'static str, &'static str)> {
         ("claude.ai (sincronizada)", "claude.ai (synced)", "claude.ai (synchronisée)"),
         ("dê um nome à conta (ex.: trabalho)", "give the account a name (e.g. work)", "donnez un nom au compte (p. ex. travail)"),
         ("arquivo não encontrado (pode ter sido movido ou apagado)", "file not found (it may have been moved or deleted)", "fichier introuvable (il a peut-être été déplacé ou supprimé)"),
+        ("sem prévia", "no preview", "pas d'aperçu"),
         ("não é um arquivo", "not a file", "ce n’est pas un fichier"),
         ("tipo não suportado", "unsupported file type", "type de fichier non pris en charge"),
         ("não foi possível ler", "couldn’t read the file", "lecture impossible"),

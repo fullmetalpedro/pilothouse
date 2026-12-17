@@ -5,6 +5,7 @@ import { Marked, type Tokens } from 'marked'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { open } from '../api'
 import { t } from '../i18n'
+import { PATH_RE, isCodePath, openPath, trimPath, useLinkCtx, LinkCards } from './Links'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const isAbs = (p: string) => /^([a-zA-Z]:[\\/]|\/|\\\\)/.test(p)
@@ -19,8 +20,35 @@ export function fileUrl(p: string) {
 }
 
 const md = new Marked({ gfm: true, breaks: true })
+const pathAt = new RegExp('^(?:' + PATH_RE.source + ')')
+const pathLink = (p: string, inner: string) => `<a data-path="${esc(p)}" class="fpath" title="${esc(p)}">${inner}</a>`
 md.use({
+  // caminhos de arquivo no texto corrido viram clicáveis (src/app.ts:12, C:\\repo\\x.md, ~/notas)
+  extensions: [
+    {
+      name: 'fpath',
+      level: 'inline',
+      start(src: string) {
+        PATH_RE.lastIndex = 0
+        return PATH_RE.exec(src)?.index
+      },
+      tokenizer(src: string) {
+        const m = pathAt.exec(src)
+        if (!m) return undefined
+        const raw = trimPath(m[0])
+        return { type: 'fpath', raw, text: raw }
+      },
+      renderer(tok) {
+        return pathLink(tok.text as string, esc(tok.text as string))
+      }
+    }
+  ],
   renderer: {
+    codespan(tok: Tokens.Codespan) {
+      // o texto do codespan já vem escapado pelo marked
+      const raw = tok.text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      return isCodePath(raw) ? pathLink(raw, `<code>${tok.text}</code>`) : `<code>${tok.text}</code>`
+    },
     // HTML cru do agente aparece como texto (nada de script no app)
     html(t: Tokens.HTML | Tokens.Tag) {
       return esc(t.text)
@@ -28,7 +56,8 @@ md.use({
     link(t: Tokens.Link) {
       const href = t.href || ''
       const text = this.parser.parseInline(t.tokens)
-      if (!/^(https?:|mailto:)/i.test(href) && !isAbs(href)) return text
+      if (isAbs(href) || /^file:/i.test(href)) return pathLink(href, text)
+      if (!/^(https?:|mailto:)/i.test(href)) return isCodePath(href) ? pathLink(href, text) : text
       return `<a href="${esc(href)}" data-ext="1" title="${esc(href)}">${text}</a>`
     },
     image(t: Tokens.Image) {
@@ -54,19 +83,25 @@ function split(text: string): Seg[] {
   return out
 }
 
-function onLink(e: React.MouseEvent) {
-  const a = (e.target as HTMLElement).closest('a[data-ext]') as HTMLAnchorElement | null
+function onLink(e: React.MouseEvent, base?: string) {
+  const el = e.target as HTMLElement
+  const p = el.closest('a[data-path]')
+  if (p) {
+    e.preventDefault()
+    void openPath(p.getAttribute('data-path') || '', base)
+    return
+  }
+  const a = el.closest('a[data-ext]') as HTMLAnchorElement | null
   if (!a) return
   e.preventDefault()
-  const href = a.getAttribute('href') || ''
-  if (isAbs(href)) window.dispatchEvent(new CustomEvent('ph:file', { detail: href.replace(/^file:\/\/\/?/, '') }))
-  else void open.url(href)
+  void open.url(a.getAttribute('href') || '')
 }
 
 export const Rich = memo(function Rich({ text }: { text: string }) {
   const segs = useMemo(() => split(text), [text])
+  const { base, previews } = useLinkCtx()
   return (
-    <div className="rich" onClick={onLink}>
+    <div className="rich" onClick={(e) => onLink(e, base)}>
       {segs.map((s, i) =>
         s.kind === 'md' ? (
           <div key={i} dangerouslySetInnerHTML={{ __html: md.parse(s.text, { async: false }) as string }} />
@@ -78,6 +113,7 @@ export const Rich = memo(function Rich({ text }: { text: string }) {
           <Sandbox key={i} kind={s.kind} src={s.text} />
         )
       )}
+      {previews && <LinkCards text={text} />}
     </div>
   )
 })
