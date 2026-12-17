@@ -15,7 +15,7 @@ pub fn abort(id: &str) {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().http_status_as_error(false).timeout_connect(Some(std::time::Duration::from_secs(20))).build().into()
+    crate::util::http(None, Some(std::time::Duration::from_secs(20)))
 }
 
 pub fn chat(stream_id: &str, provider: &str, messages: &[ChatMessage], system: &str, emit: &dyn Fn(&str)) -> Result<(), String> {

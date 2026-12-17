@@ -42,7 +42,7 @@ security-framework = "3"
 opt-level = "s"
 lto = true
 codegen-units = 1
-panic = "abort"
+# sem panic=abort: um pânico numa chamada vira erro na tela em vez de fechar o app
 strip = true
 
 [profile.dev.package."*"]

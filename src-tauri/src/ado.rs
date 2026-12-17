@@ -42,7 +42,7 @@ fn az_token() -> Option<String> {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().http_status_as_error(false).timeout_global(Some(std::time::Duration::from_secs(30))).build().into()
+    crate::util::http(Some(std::time::Duration::from_secs(30)), None)
 }
 
 fn req(method: &str, path: &str, body: Option<Value>, ctype: &str) -> Result<Value, String> {
@@ -171,4 +171,15 @@ pub fn create(input: Value) -> Result<AdoWorkItem, String> {
     let t = input["type"].as_str().unwrap_or("Task").replace(' ', "%20");
     let r = req("POST", &format!("/{}/_apis/wit/workitems/${t}?api-version=7.1", project.replace(' ', "%20")), Some(Value::Array(ops)), "application/json-patch+json")?;
     Ok(map(&r))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn https_nao_derruba() {
+        // regressão: sem o provedor native-tls o ureq entrava em pânico e derrubava o app
+        let r = super::agent().get("https://dev.azure.com/_apis/connectionData").call();
+        // offline dá Err, o que é ok: o teste só falha se a chamada entrar em pânico
+        let _ = r;
+    }
 }

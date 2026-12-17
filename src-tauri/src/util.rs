@@ -355,3 +355,16 @@ pub fn command(exe: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     }
     c
 }
+
+/// Cliente HTTP do app. O ureq 3 usa rustls por padrão e só compilamos native-tls (TLS do sistema):
+/// sem escolher o provedor aqui, toda chamada https entra em pânico.
+pub fn http(timeout: Option<std::time::Duration>, connect: Option<std::time::Duration>) -> ureq::Agent {
+    use ureq::tls::{TlsConfig, TlsProvider};
+    ureq::Agent::config_builder()
+        .tls_config(TlsConfig::builder().provider(TlsProvider::NativeTls).build())
+        .http_status_as_error(false)
+        .timeout_global(timeout)
+        .timeout_connect(connect)
+        .build()
+        .into()
+}
