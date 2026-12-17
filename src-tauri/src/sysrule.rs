@@ -58,7 +58,13 @@ pub fn tag_to_task(tag: &str, s: &Settings) -> TaskRef {
     }
     match crate::taskdetect::detect(&[Some(tag)], s) {
         Some(t) => TaskRef { id: t.id, source: "agent".into(), label: tag.to_string(), url: t.url },
-        None => TaskRef { id: slugify(tag), source: "agent".into(), label: tag.to_string(), url: None },
+        None => {
+            // "5102 Estorno parcial" ou "PAG-77 Ajuste": o número/chave do card agrupa as sessões da mesma tarefa
+            static LEAD: OnceLock<Regex> = OnceLock::new();
+            let lead = LEAD.get_or_init(|| Regex::new(r"^\s*(?:#?(\d{3,7})|([A-Z][A-Z0-9]{1,9}-\d{1,6}))\b").unwrap());
+            let id = lead.captures(tag).and_then(|c| c.get(1).or(c.get(2))).map(|m| m.as_str().to_string()).unwrap_or_else(|| slugify(tag));
+            TaskRef { id, source: "agent".into(), label: tag.to_string(), url: None }
+        }
     }
 }
 
@@ -131,6 +137,9 @@ mod tests {
         assert_eq!(strip_tag(txt).trim(), "Vou revisar.");
         assert_eq!(scan_tag("a variável tarefa=\"x\" no meio da frase"), None);
         assert!(!DEFAULT.contains("<!--"));
+        assert_eq!(tag_to_task("5102 Estorno parcial", &Settings::default()).id, tag_to_task("5102 Planejar testes", &Settings::default()).id);
+        assert_eq!(tag_to_task("PAG-77 Ajuste", &Settings::default()).id, "PAG-77");
+        assert_eq!(tag_to_task("Refatorar fila", &Settings::default()).id, "refatorar-fila");
         let doc = format!("# meu\n\n{BEGIN}\nx\n{END}\n\nfim");
         assert_eq!(strip(&doc), "# meu\n\nfim");
         let t = tag_to_task("AB#48213 Ajustar login", &Settings::default());

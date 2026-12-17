@@ -565,12 +565,13 @@ pub fn rescan_roots() {
     roots.sort();
     roots.dedup();
     let mut out = vec![];
+    // só repositórios de verdade (.git é pasta); worktrees (.git é arquivo) aparecem pelas sessões
     for rp in roots {
-        if rp.join(".git").exists() {
+        if rp.join(".git").is_dir() {
             out.push(path_str(&rp));
         }
         for e in ls(&rp) {
-            if e.is_dir && !e.name.starts_with('.') && e.name != "node_modules" && e.path.join(".git").exists() {
+            if e.is_dir && !e.name.starts_with('.') && e.name != "node_modules" && e.path.join(".git").is_dir() {
                 out.push(path_str(&e.path));
             }
         }
