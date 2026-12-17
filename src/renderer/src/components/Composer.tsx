@@ -4,6 +4,7 @@ import { call } from '../api'
 import { useApp } from '../store'
 import { startRun, stopRun, useRuns } from '../runs'
 import type { AgentSession } from '@shared/types'
+import { DICTATE } from '../os'
 
 // O texto diz o que fazer: "nota: …" ou "# …" vai para a memória, "…?" é pergunta (o agente só lê),
 // o resto é tarefa para o agente, no repositório do contexto (ou na própria sessão, dentro do chat).
@@ -86,7 +87,7 @@ export function Composer({ session, base }: { session?: AgentSession; base?: num
     }
     const keys = await call<{ id: string; set: boolean }[]>('keys:status').catch(() => [])
     if (!keys.some((k) => (k.id === 'openai' || k.id === 'groq') && k.set)) {
-      toast('Ditado: adicione uma chave OpenAI ou Groq em Conexões, ou use Win+H aqui.', true)
+      toast(`Ditado: adicione uma chave OpenAI ou Groq em Conexões, ou use ${DICTATE} aqui.`, true)
       ta.current?.focus()
       return
     }

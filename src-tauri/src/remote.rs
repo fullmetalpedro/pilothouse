@@ -351,9 +351,15 @@ pub fn start_pinger() {
 // ---------------- Tailscale ----------------
 
 fn tailscale_exe() -> Option<PathBuf> {
-    let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
-    let p = PathBuf::from(pf).join("Tailscale").join("tailscale.exe");
-    p.exists().then_some(p)
+    #[cfg(windows)]
+    let cands = vec![PathBuf::from(std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into())).join("Tailscale").join("tailscale.exe")];
+    #[cfg(not(windows))]
+    let cands = vec![
+        PathBuf::from("/Applications/Tailscale.app/Contents/MacOS/Tailscale"),
+        PathBuf::from("/opt/homebrew/bin/tailscale"),
+        PathBuf::from("/usr/local/bin/tailscale"),
+    ];
+    cands.into_iter().find(|p| p.exists())
 }
 
 fn run_out(exe: &PathBuf, args: &[&str]) -> String {

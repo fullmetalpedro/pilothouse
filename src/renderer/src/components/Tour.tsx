@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useApp, type Page } from '../store'
+import { MOD, TRASH, OS_NAME } from '../os'
 
 interface Step {
   target?: string // [data-tour=…]; sem alvo = cartão no centro
@@ -50,7 +51,7 @@ const MAIN: Step[] = [
     page: 'agents',
     eyebrow: '5 · caixa de texto',
     title: 'Só escreva',
-    body: 'Uma tarefa vira uma sessão do agente no repositório escolhido. Terminou com “?”, é uma pergunta: o agente só lê. Começou com “nota:”, vai para a memória. Ctrl+K de qualquer lugar.'
+    body: `Uma tarefa vira uma sessão do agente no repositório escolhido. Terminou com “?”, é uma pergunta: o agente só lê. Começou com “nota:”, vai para a memória. ${MOD}K de qualquer lugar.`
   },
   {
     target: 'nav-tasks',
@@ -67,7 +68,7 @@ const MAIN: Step[] = [
   {
     eyebrow: 'pronto',
     title: 'É isso.',
-    body: 'Ctrl+B esconde a barra lateral (ela volta com o mouse na borda). Encoste no topo da janela para minimizar ou fechar. Este tour fica em Configurações, se quiser rever.'
+    body: `${MOD}B esconde a barra lateral (ela volta com o mouse na borda). Encoste no topo da janela para minimizar ou fechar. Este tour fica em Configurações, se quiser rever.`
   }
 ]
 
@@ -86,11 +87,11 @@ const PAGES: Partial<Record<Page, Step[]>> = {
   memory: [
     { target: 'mem-list', eyebrow: 'memória', title: 'O que suas IAs lembram', body: 'Cada agente guarda memórias em arquivos: preferências, decisões, contexto de projeto. Aqui elas ficam juntas, agrupadas por onde vivem.' },
     { target: 'mem-filter', eyebrow: 'memória', title: 'Busque e filtre', body: 'Procure por palavra ou escolha de onde ver: suas notas, um agente específico ou as instruções globais.' },
-    { target: 'mem-new', eyebrow: 'memória', title: 'Anote algo', body: 'Notas e ditados viram memória do Pilothouse, que você pode exportar para um projeto. Apagar manda o arquivo para a Lixeira.' }
+    { target: 'mem-new', eyebrow: 'memória', title: 'Anote algo', body: `Notas e ditados viram memória do Pilothouse, que você pode exportar para um projeto. Apagar manda o arquivo para a ${TRASH}.` }
   ],
   routines: [
     { target: 'rt-new', eyebrow: 'rotinas', title: 'Agentes que trabalham sozinhos', body: 'Uma rotina é um prompt que roda num repositório, de tempos em tempos ou quando você mandar. Comece por um modelo.' },
-    { target: 'rt-list', eyebrow: 'rotinas', title: 'Acompanhe', body: 'Aqui ficam as rotinas, quando rodaram e se deu erro. Você recebe uma notificação do Windows quando cada execução termina.' }
+    { target: 'rt-list', eyebrow: 'rotinas', title: 'Acompanhe', body: `Aqui ficam as rotinas, quando rodaram e se deu erro. Você recebe uma notificação do ${OS_NAME} quando cada execução termina.` }
   ],
   transcripts: [
     { target: 'tr-head', eyebrow: 'transcrições', title: 'Sua voz vira memória', body: 'Ditados do Wispr Flow, de uma pasta sua e do microfone da caixa de texto entram aqui, agrupados por dia e ligados ao repositório e à tarefa que você mencionou.' },

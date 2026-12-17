@@ -5,6 +5,7 @@ import { call } from '../api'
 import { Empty, Field, Switch, Tabs } from '../components/ui'
 import { ago } from '../util'
 import type { Routine } from '@shared/types'
+import { OS_NAME } from '../os'
 
 const TEMPLATES: { name: string; prompt: string; schedule: Routine['schedule'] }[] = [
   { name: 'Resumo diário do repo', prompt: 'Resuma os commits e PRs das últimas 24h deste repositório em 5 bullets, e aponte riscos ou pendências.', schedule: { kind: 'daily', time: '09:00', weekdays: true } },
@@ -94,7 +95,7 @@ export function RoutinesPage() {
                 {[
                   ['01', 'Escreva o que fazer', 'Ex.: “revise os PRs abertos e resuma os riscos”.'],
                   ['02', 'Escolha onde e quando', 'Um repositório; manual, a cada N minutos ou todo dia num horário.'],
-                  ['03', 'Receba o resultado', 'Uma notificação do Windows quando termina; a saída fica salva aqui.']
+                  ['03', 'Receba o resultado', `Uma notificação do ${OS_NAME} quando termina; a saída fica salva aqui.`]
                 ].map(([n, t, d]) => (
                   <div key={n} className="row" style={{ alignItems: 'baseline' }}>
                     <span className="mono muted" style={{ width: 28 }}>{n}</span>

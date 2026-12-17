@@ -1959,3 +1959,15 @@ html.hud body {
   background: var(--sel);
   color: var(--ink);
 }
+
+/* ---------- macOS: barra de título nativa (semáforos sobre a barra lateral) ---------- */
+[data-os='mac'] .winbtns {
+  display: none;
+}
+[data-os='mac'] .brand {
+  padding-left: 78px;
+  min-height: 44px;
+}
+[data-os='mac'] .shell.unpinned .content {
+  padding-top: 10px;
+}

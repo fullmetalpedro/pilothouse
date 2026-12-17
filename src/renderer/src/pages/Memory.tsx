@@ -5,6 +5,7 @@ import { call, open } from '../api'
 import { Empty, Field, Modal } from '../components/ui'
 import { ago, short, AGENT_LABEL } from '../util'
 import type { MemoryItem } from '@shared/types'
+import { TRASH } from '../os'
 
 const SOURCE: Record<string, string> = { pilothouse: 'Suas notas e ditados', 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini' }
 const ORDER = ['pilothouse', 'claude-code', 'codex', 'gemini']
@@ -200,10 +201,10 @@ export function MemoryPage() {
                   <button
                     className="btn sm danger"
                     onClick={async () => {
-                      if (!confirm(draft.path ? 'Mover este arquivo para a Lixeira?' : 'Apagar esta memória?')) return
+                      if (!confirm(draft.path ? `Mover este arquivo para a ${TRASH}?` : 'Apagar esta memória?')) return
                       try {
                         await call('memory:delete', { id: draft.id, path: draft.path })
-                        toast(draft.path ? 'Movido para a Lixeira' : 'Apagada')
+                        toast(draft.path ? `Movido para a ${TRASH}` : 'Apagada')
                         setSel(null)
                         await mem.reload()
                       } catch (e) {

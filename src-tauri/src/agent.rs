@@ -16,20 +16,24 @@ fn procs() -> std::sync::MutexGuard<'static, HashMap<String, u32>> {
 
 pub fn find_claude() -> Option<PathBuf> {
     let h = home();
-    for c in [h.join(".local").join("bin").join("claude.exe"), appdata().join("npm").join("claude.cmd")] {
-        if c.exists() {
-            return Some(c);
-        }
+    #[cfg(windows)]
+    let (known, names): (Vec<PathBuf>, &[&str]) = (vec![h.join(".local").join("bin").join("claude.exe"), appdata().join("npm").join("claude.cmd")], &["claude.exe", "claude.cmd"]);
+    #[cfg(not(windows))]
+    let (known, names): (Vec<PathBuf>, &[&str]) = (
+        vec![
+            h.join(".local").join("bin").join("claude"),
+            h.join(".claude").join("local").join("claude"),
+            PathBuf::from("/opt/homebrew/bin/claude"),
+            PathBuf::from("/usr/local/bin/claude"),
+            h.join(".npm-global").join("bin").join("claude"),
+        ],
+        &["claude"],
+    );
+    if let Some(c) = known.into_iter().find(|c| c.exists()) {
+        return Some(c);
     }
-    for dir in std::env::var("PATH").unwrap_or_default().split(';') {
-        for n in ["claude.exe", "claude.cmd"] {
-            let p = PathBuf::from(dir).join(n);
-            if !dir.is_empty() && p.exists() {
-                return Some(p);
-            }
-        }
-    }
-    None
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path).flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| p.exists())
 }
 
 fn ev(kind: &str, name: impl Into<String>, detail: impl Into<String>) -> AgentEvent {
@@ -194,6 +198,7 @@ pub fn stop(stream_id: &str) {
 }
 
 /// Abre um terminal no repo (Windows Terminal se houver), opcionalmente já com o Claude.
+#[cfg(windows)]
 pub fn open_terminal(cwd: &str, with_claude: bool, config_dir: Option<&std::path::Path>) -> Result<(), String> {
     let exe = if with_claude { find_claude() } else { None };
     // Perfil extra do Claude Code: abre um console com CLAUDE_CONFIG_DIR definido só nele.
@@ -224,4 +229,20 @@ pub fn open_terminal(cwd: &str, with_claude: bool, config_dir: Option<&std::path
         c.current_dir(cwd).spawn()
     };
     r.map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// macOS: abre o Terminal na pasta (com o Claude, se pedido) via AppleScript.
+#[cfg(not(windows))]
+pub fn open_terminal(cwd: &str, with_claude: bool, config_dir: Option<&std::path::Path>) -> Result<(), String> {
+    let q = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
+    let mut line = format!("cd {}", q(cwd));
+    if let Some(dir) = config_dir {
+        line.push_str(&format!(" && export CLAUDE_CONFIG_DIR={}", q(&dir.to_string_lossy())));
+    }
+    if with_claude {
+        let exe = find_claude().map(|e| e.to_string_lossy().into_owned()).unwrap_or_else(|| "claude".into());
+        line.push_str(&format!(" && {}", q(&exe)));
+    }
+    let script = format!("tell application \"Terminal\"\n activate\n do script \"{}\"\nend tell", line.replace('\\', "\\\\").replace('"', "\\\""));
+    std::process::Command::new("osascript").arg("-e").arg(script).spawn().map(|_| ()).map_err(|e| e.to_string())
 }

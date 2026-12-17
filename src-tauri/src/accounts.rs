@@ -29,7 +29,7 @@ pub fn detect() -> Vec<Account> {
         out.push(a);
     }
     let cd = claude_desktop().exists();
-    out.push(acc("anthropic", "Claude Desktop", cd, None, if cd { "app instalado (sessões e conectores do claude.ai)".into() } else { "não encontrado".into() }, "%APPDATA%/Claude"));
+    out.push(acc("anthropic", "Claude Desktop", cd, None, if cd { "app instalado (sessões e conectores do claude.ai)".into() } else { "não encontrado".into() }, &format!("{APPDATA_LABEL}/Claude")));
 
     let cx = codex_dir();
     let auth = read_json(&cx.join("auth.json"));
@@ -76,17 +76,17 @@ pub fn detect() -> Vec<Account> {
         .flat_map(|d| [d.join("apps.json"), d.join("hosts.json")])
         .find_map(|f| read_json(&f));
     let cp_user = copilot.as_ref().and_then(|v| v.as_object()?.values().find_map(|x| x["user"].as_str().map(String::from)));
-    out.push(acc("github", "GitHub Copilot", copilot.is_some(), cp_user, "login do Copilot (VS Code / CLI)".into(), "%LOCALAPPDATA%/github-copilot"));
+    out.push(acc("github", "GitHub Copilot", copilot.is_some(), cp_user, "login do Copilot (VS Code / CLI)".into(), if cfg!(windows) { "%LOCALAPPDATA%/github-copilot" } else { "~/.config/github-copilot" }));
     let cursor = ad.join("Cursor").join("User").exists();
-    out.push(acc("cursor", "Cursor", cursor, None, "editor instalado".into(), "%APPDATA%/Cursor"));
+    out.push(acc("cursor", "Cursor", cursor, None, "editor instalado".into(), &format!("{APPDATA_LABEL}/Cursor")));
     let windsurf = ad.join("Windsurf").join("User").exists() || h.join(".codeium").join("windsurf").exists();
-    out.push(acc("codeium", "Windsurf", windsurf, None, "editor instalado".into(), "%APPDATA%/Windsurf"));
+    out.push(acc("codeium", "Windsurf", windsurf, None, "editor instalado".into(), &format!("{APPDATA_LABEL}/Windsurf")));
     let oc = read_json(&h.join(".local").join("share").join("opencode").join("auth.json"));
     out.push(acc("other", "OpenCode", oc.is_some(), None, oc.as_ref().and_then(|v| v.as_object()).map(|o| format!("provedores: {}", o.keys().cloned().collect::<Vec<_>>().join(", "))).unwrap_or_default(), "~/.local/share/opencode"));
     let aider = h.join(".aider.conf.yml").exists() || h.join(".aider.input.history").exists();
     out.push(acc("other", "Aider", aider, None, "configurado".into(), "~/.aider.conf.yml"));
     let ollama_models = ls(&h.join(".ollama").join("models").join("manifests").join("registry.ollama.ai").join("library"));
-    let ollama = h.join(".ollama").exists() || lad.join("Programs").join("Ollama").exists();
+    let ollama = h.join(".ollama").exists() || lad.join("Programs").join("Ollama").exists() || std::path::Path::new("/Applications/Ollama.app").exists();
     out.push(acc("local", "Ollama", ollama, None, if ollama_models.is_empty() { "instalado".into() } else { format!("{} modelos locais: {}", ollama_models.len(), ollama_models.iter().take(4).map(|e| e.name.clone()).collect::<Vec<_>>().join(", ")) }, "~/.ollama"));
     let lms = h.join(".lmstudio").exists() || h.join(".cache").join("lm-studio").exists();
     out.push(acc("local", "LM Studio", lms, None, "modelos locais".into(), "~/.lmstudio"));

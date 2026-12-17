@@ -297,9 +297,12 @@ fn focus_main(app: &AppHandle) {
 }
 
 pub fn run() {
+    util::fix_path_env();
     util::scrub_host_env();
     use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
-    let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
+    // atalho global: Ctrl+Shift+Espaço no Windows, ⌘⇧Espaço no macOS
+    let modkey = if cfg!(target_os = "macos") { Modifiers::SUPER } else { Modifiers::CONTROL };
+    let hotkey = Shortcut::new(Some(modkey | Modifiers::SHIFT), Code::Space);
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| focus_main(app)))
         .plugin(tauri_plugin_dialog::init())

@@ -5,6 +5,7 @@ import { call, open } from '../api'
 import { Field, PageHead, Switch } from '../components/ui'
 import { uid } from '../util'
 import type { Settings, TaskRule } from '@shared/types'
+import { IS_MAC, MOD, DICTATE, OS_NAME } from '../os'
 
 /** Testa regras no navegador. Regex do Rust → JS: (?i) vira flag. */
 function testRule(pattern: string, text: string): string | null {
@@ -331,12 +332,12 @@ export function SettingsPage() {
       <Section title="Atalhos">
         <div className="grid2" style={{ fontSize: 12.5 }}>
           {[
-            ['Ctrl+Shift+Space', 'traz o Pilothouse e foca a barra (global)'],
-            ['Ctrl+K', 'foca a barra de digitação'],
-            ['Ctrl+B', 'fixa / solta a barra lateral'],
-            ['Ctrl+1…8', 'troca de página'],
+            [IS_MAC ? '⌘⇧Espaço' : 'Ctrl+Shift+Space', 'traz o Pilothouse e foca a barra (global)'],
+            [`${MOD}K`, 'foca a barra de digitação'],
+            [`${MOD}B`, 'fixa / solta a barra lateral'],
+            [`${MOD}1…8`, 'troca de página'],
             ['F11', 'maximiza'],
-            ['Win+H', 'ditado do Windows (sem chave de transcrição)']
+            [DICTATE, `ditado do ${OS_NAME} (sem chave de transcrição)`]
           ].map(([k, d]) => (
             <div key={k} className="row">
               <Keyboard size={12} />

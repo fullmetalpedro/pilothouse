@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.web.json",
     "dev": "bash -c 'source scripts/rust-env.sh && tauri dev'",
     "build": "bash -c 'source scripts/rust-env.sh && tauri build'",
+    "build:win": "bash -c 'source scripts/rust-env.sh && tauri build'",
+    "build:mac": "tauri build --target universal-apple-darwin",
     "test": "bash -c 'source scripts/rust-env.sh && cd src-tauri && cargo test --lib'"
   },
   "devDependencies": {

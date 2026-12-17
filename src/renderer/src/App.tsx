@@ -16,6 +16,7 @@ import { TranscriptsPage } from './pages/Transcripts'
 import { SettingsPage } from './pages/Settings'
 import { ChatView } from './components/Chat'
 import { Notices } from './components/Hud'
+import { MOD, isMod } from './os'
 
 const NAV: { id: Page; label: string; icon: any; key: string; group: string }[] = [
   { id: 'agents', label: 'Agentes', icon: Bot, key: '1', group: 'trabalho' },
@@ -152,13 +153,13 @@ function Shell() {
   // atalhos globais
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
+      if (isMod(e) && !e.shiftKey && e.key.toLowerCase() === 'b') {
         e.preventDefault()
         void setSettings({ sidebarPinned: !pinned })
-      } else if (e.ctrlKey && e.key.toLowerCase() === 'k') {
+      } else if (isMod(e) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         focusComposer()
-      } else if (e.ctrlKey && /^[1-8]$/.test(e.key)) {
+      } else if (isMod(e) && /^[1-8]$/.test(e.key)) {
         e.preventDefault()
         go(NAV[Number(e.key) - 1].id)
       } else if (e.key === 'Escape' && openSession && !(document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement)) {
@@ -234,7 +235,7 @@ function Shell() {
       if (group !== 'trabalho') nav.push(<div key={'g' + group} className="nav-label">{group}</div>)
     }
     nav.push(
-      <div key={n.id} data-tour={'nav-' + n.id} className={'nav-item' + (page === n.id ? ' active' : '')} onClick={() => go(n.id)} title={`Ctrl+${n.key}`}>
+      <div key={n.id} data-tour={'nav-' + n.id} className={'nav-item' + (page === n.id ? ' active' : '')} onClick={() => go(n.id)} title={`${MOD}${n.key}`}>
         <n.icon size={15} strokeWidth={1.7} />
         {n.label}
         {n.id === 'agents' && (asking ? <span className="count hot">{asking} ●</span> : live ? <span className="count">{live}</span> : null)}
@@ -260,10 +261,10 @@ function Shell() {
             pilothouse · {live} ao vivo{asking ? ` · ${asking} aguardando você` : ''}
           </span>
         </div>
-        <button className="btn sm ghost" onClick={focusComposer} title="Barra de digitação (Ctrl+K)">
-          <Search size={12} /> <span className="kbd">Ctrl K</span>
+        <button className="btn sm ghost" onClick={focusComposer} title={`Barra de digitação (${MOD}K)`}>
+          <Search size={12} /> <span className="kbd">{MOD}K</span>
         </button>
-        <button className="btn sm ghost icon" onClick={() => void setSettings({ sidebarPinned: !pinned })} title={pinned ? 'Esconder barra lateral (Ctrl+B)' : 'Fixar barra lateral (Ctrl+B)'}>
+        <button className="btn sm ghost icon" onClick={() => void setSettings({ sidebarPinned: !pinned })} title={pinned ? `Esconder barra lateral (${MOD}B)` : `Fixar barra lateral (${MOD}B)`}>
           {pinned ? <PinOff size={13} /> : <Pin size={13} />}
         </button>
         <div className="winbtns">
@@ -286,7 +287,7 @@ function Shell() {
           </span>
           <b data-tauri-drag-region>pilothouse</b>
           <span className="grow" data-tauri-drag-region />
-          <button className="btn sm ghost icon" onClick={() => void setSettings({ sidebarPinned: !pinned })} title={pinned ? 'Esconder (Ctrl+B) — reaparece com o mouse na borda' : 'Fixar (Ctrl+B)'}>
+          <button className="btn sm ghost icon" onClick={() => void setSettings({ sidebarPinned: !pinned })} title={pinned ? `Esconder (${MOD}B) — reaparece com o mouse na borda` : `Fixar (${MOD}B)`}>
             {pinned ? <PinOff size={12} /> : <Pin size={12} />}
           </button>
         </div>

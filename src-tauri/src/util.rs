@@ -4,15 +4,54 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(windows)]
 pub fn home() -> PathBuf {
     std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
 }
+#[cfg(not(windows))]
+pub fn home() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+}
+/// Dados de apps: %APPDATA% no Windows, ~/Library/Application Support no macOS, ~/.config no Linux.
+#[cfg(windows)]
 pub fn appdata() -> PathBuf {
     std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home().join("AppData").join("Roaming"))
 }
+#[cfg(target_os = "macos")]
+pub fn appdata() -> PathBuf {
+    home().join("Library").join("Application Support")
+}
+#[cfg(all(not(windows), not(target_os = "macos")))]
+pub fn appdata() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config"))
+}
+/// Dados locais: %LOCALAPPDATA% no Windows; no macOS é a mesma pasta de appdata().
+#[cfg(windows)]
 pub fn local_appdata() -> PathBuf {
     std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| home().join("AppData").join("Local"))
 }
+#[cfg(not(windows))]
+pub fn local_appdata() -> PathBuf {
+    appdata()
+}
+/// Como mostrar appdata() ao usuário.
+pub const APPDATA_LABEL: &str = if cfg!(windows) { "%APPDATA%" } else if cfg!(target_os = "macos") { "~/Library/Application Support" } else { "~/.config" };
+
+/// Apps abertos pelo Finder/Dock no macOS recebem um PATH mínimo (sem Homebrew, npm, ~/.local/bin):
+/// pega o PATH do shell de login do usuário, para achar `claude`, `node`, `git`…
+#[cfg(target_os = "macos")]
+pub fn fix_path_env() {
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+    let out = std::process::Command::new(&shell).args(["-ilc", "printf '__PH__%s__PH__' \"$PATH\""]).output();
+    if let Ok(o) = out {
+        let s = String::from_utf8_lossy(&o.stdout);
+        if let Some(p) = s.split("__PH__").nth(1).filter(|p| !p.is_empty()) {
+            std::env::set_var("PATH", p);
+        }
+    }
+}
+#[cfg(not(target_os = "macos"))]
+pub fn fix_path_env() {}
 pub fn claude_dir() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| home().join(".claude"))
 }
@@ -306,6 +345,7 @@ pub fn sha256_hex(s: &str) -> String {
 }
 
 /// Cria um Command sem abrir janela de console.
+#[allow(unused_mut)]
 pub fn command(exe: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     let mut c = std::process::Command::new(exe);
     #[cfg(windows)]

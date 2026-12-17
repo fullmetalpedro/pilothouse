@@ -6,6 +6,7 @@ import { call, on, open } from '../api'
 import { PageHead, Switch } from '../components/ui'
 import { ago, AGENT_LABEL } from '../util'
 import type { Account, ApiKeyStatus, RemoteStatus, Catalog } from '@shared/types'
+import { IS_MAC } from '../os'
 
 const PROVIDER: Record<string, string> = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', microsoft: 'Microsoft', github: 'GitHub', cursor: 'Cursor', codeium: 'Codeium', local: 'local', other: '' }
 
@@ -165,7 +166,7 @@ export function ConnectionsPage() {
         )}
       </div>
       <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>
-        Para o que não foi encontrado sozinho: outra conta do Claude Code, ou qualquer serviço por chave de API. As chaves ficam criptografadas com o DPAPI do Windows (só o seu usuário lê).
+        Para o que não foi encontrado sozinho: outra conta do Claude Code, ou qualquer serviço por chave de API. {IS_MAC ? 'As chaves ficam no Keychain do macOS.' : 'As chaves ficam criptografadas com o DPAPI do Windows (só o seu usuário lê).'}
       </div>
       <div className="card" style={{ marginBottom: 26 }}>
         {(keys.data ?? []).map((k) => (

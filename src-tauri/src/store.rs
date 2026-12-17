@@ -116,7 +116,25 @@ mod dpapi {
     }
 }
 
-#[cfg(not(windows))]
+/// macOS: o segredo vai para o Keychain; no arquivo fica só a referência "kc:<id>".
+#[cfg(target_os = "macos")]
+mod dpapi {
+    use security_framework::passwords::{get_generic_password, set_generic_password};
+    const SERVICE: &str = "dev.pilothouse.app";
+
+    pub fn protect(data: &[u8]) -> Option<Vec<u8>> {
+        let id = uuid::Uuid::new_v4().to_string();
+        set_generic_password(SERVICE, &id, data).ok()?;
+        Some(format!("kc:{id}").into_bytes())
+    }
+    pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+        let s = std::str::from_utf8(data).ok()?;
+        let id = s.strip_prefix("kc:")?;
+        get_generic_password(SERVICE, id).ok()
+    }
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
 mod dpapi {
     pub fn protect(d: &[u8]) -> Option<Vec<u8>> {
         Some(d.to_vec())

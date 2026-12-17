@@ -160,7 +160,21 @@ pub fn save(item: MemoryItem) -> Result<MemoryItem, String> {
     Ok(m)
 }
 
-/// Envia para a Lixeira do Windows (recuperável).
+/// Envia para a Lixeira (recuperável).
+#[cfg(not(windows))]
+pub fn trash(path: &str) -> Result<(), String> {
+    let p = std::path::Path::new(path);
+    let name = p.file_name().ok_or("caminho inválido")?.to_string_lossy().into_owned();
+    let bin = home().join(".Trash");
+    std::fs::create_dir_all(&bin).map_err(|e| e.to_string())?;
+    let mut dest = bin.join(&name);
+    if dest.exists() {
+        dest = bin.join(format!("{} {}", now_ms(), name));
+    }
+    std::fs::rename(p, dest).map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
 pub fn trash(path: &str) -> Result<(), String> {
     let p = path.replace('\'', "''");
     let ps = format!("Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('{p}','OnlyErrorDialogs','SendToRecycleBin')");

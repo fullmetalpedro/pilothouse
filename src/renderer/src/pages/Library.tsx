@@ -5,6 +5,7 @@ import { call, open } from '../api'
 import { Empty, Field, Modal, Switch, Tabs } from '../components/ui'
 import { ago, short, AGENT_LABEL } from '../util'
 import type { Catalog, LibraryRule, SkillInfo, RuleFile } from '@shared/types'
+import { TRASH } from '../os'
 
 type T = 'skills' | 'rules' | 'tools'
 
@@ -255,10 +256,10 @@ function SkillsTab({ skills, reload }: { skills: SkillInfo[]; reload: () => Prom
                   <button
                     className="btn sm danger"
                     onClick={async () => {
-                      if (!confirm('Mover a pasta desta skill para a Lixeira?')) return
+                      if (!confirm(`Mover a pasta desta skill para a ${TRASH}?`)) return
                       try {
                         await call('studio:deleteSkill', { path: draft.path })
-                        toast('Skill movida para a Lixeira')
+                        toast(`Skill movida para a ${TRASH}`)
                         setDraft(null)
                         setSel(null)
                         await reload()
