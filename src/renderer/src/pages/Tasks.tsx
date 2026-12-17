@@ -12,7 +12,8 @@ const COLS: { id: InternalTask['status']; label: string }[] = [
   { id: 'done', label: 'Feito' }
 ]
 
-const TYPE_COLOR: Record<string, string> = { Bug: '#e5484d', Task: '#e3a008', 'User Story': '#0284c7', 'Product Backlog Item': '#0284c7', Feature: '#7c3aed', Epic: '#ea580c', Issue: '#059669' }
+// tipo do item: só o bug tem cor; o resto é tinta
+const TYPE_COLOR: Record<string, string> = { Bug: 'var(--err)' }
 const COMMON_STATES = ['New', 'To Do', 'Active', 'Doing', 'In Progress', 'Resolved', 'Done', 'Closed']
 
 export function TasksPage() {
@@ -235,7 +236,7 @@ function AdoPanel({ onImport, onAgent, configured, goSettings }: { onImport: (w:
     <div className="card" style={{ position: 'sticky', top: 0 }}>
       <div className="row" style={{ padding: '14px 14px 10px', borderBottom: '1px solid var(--line)' }}>
         <svg width="16" height="16" viewBox="0 0 24 24">
-          <path fill="#0078d4" d="M22 5.6v12.2l-5 4.1-7.8-2.8v2.8L4.8 16.2l12.7 1V6.3zm-4.2.6L10.6 1.8v2.9L4 6.6 2 9.2v5.9l2.8 1.1V8.7z" />
+          <path fill="currentColor" d="M22 5.6v12.2l-5 4.1-7.8-2.8v2.8L4.8 16.2l12.7 1V6.3zm-4.2.6L10.6 1.8v2.9L4 6.6 2 9.2v5.9l2.8 1.1V8.7z" />
         </svg>
         <b className="h2" style={{ fontSize: 13 }}>
           Azure DevOps

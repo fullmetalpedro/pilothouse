@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { call, on } from './api'
-import type { Snapshot, Settings } from '@shared/types'
+import type { Snapshot, Settings, Activation } from '@shared/types'
+import { applyTheme } from './theme'
 
 export type Page = 'agents' | 'tasks' | 'memory' | 'library' | 'routines' | 'connections' | 'transcripts' | 'settings'
 
@@ -19,6 +20,10 @@ interface Ctx {
   focusComposer: () => void
   composerPreset: { text: string; mode?: string; repo?: string } | null
   presetComposer: (p: { text: string; mode?: string; repo?: string }) => void
+  /** sessão → instante da última ativação (para o pulso no card) */
+  lastAct: Record<string, number>
+  tour: boolean
+  setTour: (v: boolean) => void
 }
 
 const C = createContext<Ctx>(null as any)
@@ -36,18 +41,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [composerFocusTick, setTick] = useState(0)
   const [composerPreset, setPreset] = useState<Ctx['composerPreset']>(null)
   const tRef = useRef<number>(0)
+  const [lastAct, setLastAct] = useState<Record<string, number>>({})
+  const [tour, setTour] = useState(false)
 
   useEffect(() => {
     call<Snapshot>('snapshot:get').then((s) => s.generatedAt && setSnap(s))
     call<Settings>('settings:get').then(async (s) => {
       setS(s)
+      applyTheme(s.theme ?? 'dark')
+      if (!s.tourDone) setTimeout(() => setTour(true), 900)
       // detecta a org do Azure DevOps sozinho (MCP do Claude Code) na primeira vez
       if (!s.ado.org) {
         const ado = await call<Settings['ado']>('ado:detect').catch(() => null)
         if (ado?.org) setS({ ...s, ado })
       }
     })
-    const offs = [on<Snapshot>('snapshot', setSnap), on('composer:focus', () => setTick((t) => t + 1))]
+    const offs = [
+      on<Snapshot>('snapshot', setSnap),
+      on('composer:focus', () => setTick((t) => t + 1)),
+      on<Activation[]>('activation', (acts) => setLastAct((m) => ({ ...m, ...Object.fromEntries(acts.map((a) => [a.sessionId, Date.now()])) })))
+    ]
     return () => offs.forEach((f) => f())
   }, [])
 
@@ -59,7 +72,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setSettings = useCallback(async (patch: Partial<Settings>) => {
     try {
-      setS(await call<Settings>('settings:set', { patch }))
+      const s = await call<Settings>('settings:set', { patch })
+      setS(s)
+      if (patch.theme) applyTheme(s.theme)
     } catch (e) {
       toast(String(e), true)
     }
@@ -88,9 +103,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       presetComposer: (p) => {
         setPreset(p)
         setTick((t) => t + 1)
-      }
+      },
+      lastAct,
+      tour,
+      setTour
     }),
-    [snap, settings, setSettings, page, go, repoFilter, openSession, toast, composerFocusTick, composerPreset]
+    [snap, settings, setSettings, page, go, repoFilter, openSession, toast, composerFocusTick, composerPreset, lastAct, tour]
   )
 
   return (

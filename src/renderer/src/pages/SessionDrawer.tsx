@@ -4,6 +4,7 @@ import { useApp } from '../store'
 import { call, open } from '../api'
 import { Drawer, Dot, Tabs } from '../components/ui'
 import { ago, hhmm, fmtTokens, top, short, KIND_COLOR, KIND_LABEL, AGENT_LABEL } from '../util'
+import { KIND_GLYPH } from '../theme'
 
 type T = 'timeline' | 'tools' | 'rules' | 'memory'
 
@@ -106,13 +107,13 @@ export function SessionDrawer({ id, onClose }: { id: string; onClose: () => void
           <div className="row wrap gap4" style={{ marginBottom: 12 }}>
             {allKinds.map((k) => (
               <span key={k} className={'chip click' + (kinds.includes(k) ? ' on' : '')} onClick={() => setKinds(kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}>
-                <span style={{ width: 6, height: 6, borderRadius: 2, background: KIND_COLOR[k] }} /> {KIND_LABEL[k] ?? k}
+                <span className="g">{KIND_GLYPH[k] ?? '·'}</span> {KIND_LABEL[k] ?? k}
               </span>
             ))}
           </div>
           <div className="timeline selectable">
             {events.map((e, i) => (
-              <div key={i} className={'tl ' + e.kind} style={{ ['--kc' as any]: KIND_COLOR[e.kind] }}>
+              <div key={i} className={'tl ' + e.kind} data-g={KIND_GLYPH[e.kind] ?? '·'} style={{ ['--kc' as any]: KIND_COLOR[e.kind] }}>
                 <div className="row">
                   <span className="nm">
                     {e.kind === 'prompt' ? 'você' : `${KIND_LABEL[e.kind] ?? e.kind} · ${e.name}`}
@@ -130,9 +131,9 @@ export function SessionDrawer({ id, onClose }: { id: string; onClose: () => void
       )}
       {tab === 'tools' && (
         <div className="col gap16">
-          <Bars title="Skills" color="var(--k-skill)" data={top(s.skills, 20)} />
-          <Bars title="Subagentes" color="var(--k-subagent)" data={top(s.subagents, 20)} />
-          <Bars title="Servidores MCP" color="var(--k-mcp)" data={top(s.mcp, 20)} />
+          <Bars title="Skills" color="var(--ink-3)" data={top(s.skills, 20)} />
+          <Bars title="Subagentes" color="var(--ink-3)" data={top(s.subagents, 20)} />
+          <Bars title="Servidores MCP" color="var(--ink-3)" data={top(s.mcp, 20)} />
           <Bars title="Ferramentas" color="var(--ink)" data={top(s.tools, 30)} />
           {s.hooks > 0 && <div className="chip k-hook">{s.hooks} hooks disparados</div>}
         </div>

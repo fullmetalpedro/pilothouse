@@ -16,6 +16,20 @@ pub fn local_appdata() -> PathBuf {
 pub fn claude_dir() -> PathBuf {
     std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| home().join(".claude"))
 }
+/// Perfis do Claude Code: o principal (~/.claude) + cada ~/.claude-<nome> (CLAUDE_CONFIG_DIR) com login ou sessões.
+pub fn claude_profiles() -> Vec<(String, PathBuf)> {
+    let mut v = vec![("principal".to_string(), claude_dir())];
+    for e in ls(&home()) {
+        if e.is_dir && e.name.starts_with(".claude-") && (e.path.join("projects").exists() || e.path.join(".claude.json").exists()) {
+            v.push((e.name.trim_start_matches(".claude-").to_string(), e.path));
+        }
+    }
+    v
+}
+/// .claude.json de um perfil (o principal fica na home).
+pub fn profile_json(name: &str, dir: &std::path::Path) -> PathBuf {
+    if name == "principal" { claude_json() } else { dir.join(".claude.json") }
+}
 pub fn claude_json() -> PathBuf {
     home().join(".claude.json")
 }

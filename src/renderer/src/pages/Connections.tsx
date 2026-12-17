@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import qrcode from 'qrcode-generator'
-import { Smartphone, KeyRound, UserCheck, Copy, ShieldCheck, Trash2, Webhook, Globe, Wifi, RefreshCw, Check, X, Plug } from 'lucide-react'
+import { Smartphone, KeyRound, UserCheck, Copy, ShieldCheck, Trash2, Webhook, Globe, Wifi, RefreshCw, Check, X, Plug, Plus } from 'lucide-react'
 import { useApp, useLoad } from '../store'
 import { call, open } from '../api'
 import { PageHead, Switch } from '../components/ui'
@@ -33,6 +33,19 @@ export function ConnectionsPage() {
   const [keyVal, setKeyVal] = useState('')
   const [busy, setBusy] = useState('')
   const r = remote.data
+  const [addName, setAddName] = useState<string | null>(null)
+  const found = (accounts.data ?? []).filter((a) => a.detected)
+  const missing = (accounts.data ?? []).filter((a) => !a.detected)
+  const addClaude = async () => {
+    try {
+      await call('accounts:addClaude', { name: addName })
+      toast('Terminal aberto: rode /login nele. A conta aparece aqui depois do login.')
+      setAddName(null)
+      setTimeout(() => void accounts.reload(), 4000)
+    } catch (e) {
+      toast(String(e), true)
+    }
+  }
 
   // contagem regressiva do código de pareamento
   const [, tick] = useState(0)
@@ -77,26 +90,47 @@ export function ConnectionsPage() {
         </button>
       </PageHead>
 
-      {/* contas */}
+      {/* contas: só o que foi achado; o resto vira uma linha */}
       <div className="h2 row" style={{ marginBottom: 10 }}>
-        <UserCheck size={16} /> Contas detectadas
+        <UserCheck size={16} /> <span className="grow">Contas</span>
+        {addName === null ? (
+          <button className="btn sm" onClick={() => setAddName('')} title="Cria um perfil separado do Claude Code (CLAUDE_CONFIG_DIR) e abre um terminal para você fazer /login">
+            <Plus size={12} /> conta Claude Code
+          </button>
+        ) : (
+          <span className="row gap4">
+            <input className="input" autoFocus style={{ width: 160, height: 26 }} placeholder="nome (ex.: trabalho)" value={addName} onChange={(e) => setAddName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addClaude()} />
+            <button className="btn sm primary" disabled={!addName.trim()} onClick={addClaude}>
+              criar e fazer login
+            </button>
+            <button className="btn sm ghost icon" onClick={() => setAddName(null)}>
+              <X size={12} />
+            </button>
+          </span>
+        )}
       </div>
-      <div className="grid3" style={{ marginBottom: 26 }}>
-        {(accounts.data ?? []).map((a) => (
-          <div key={a.provider + a.product} className="card pad col gap4" style={{ opacity: a.detected ? 1 : 0.62 }}>
+      <div className="grid3" style={{ marginBottom: 8 }}>
+        {found.map((a) => (
+          <div key={a.provider + a.product} className="card pad col gap4">
             <div className="row">
-              <span className={'dot ' + (a.detected ? 'live' : '')} />
+              <span className={'dot ' + (a.identity ? 'live' : 'idle')} />
               <b className="grow">{a.product}</b>
-              <span className="muted" style={{ fontSize: 11 }}>{PROVIDER[a.provider]}</span>
+              <span className="muted mono" style={{ fontSize: 10.5 }}>{PROVIDER[a.provider]}</span>
             </div>
             {a.identity && <div className="mono ellipsis" style={{ fontSize: 12 }}>{a.identity}</div>}
-            <div className="muted" style={{ fontSize: 12 }}>{a.detected ? a.detail : 'não encontrado'}</div>
+            <div className="muted" style={{ fontSize: 12.5 }}>{a.detail}</div>
             <div className="muted mono ellipsis" style={{ fontSize: 10.5 }} title={a.source}>
               {a.source}
             </div>
           </div>
         ))}
       </div>
+      {missing.length > 0 && (
+        <div className="muted mono" style={{ fontSize: 11, marginBottom: 26 }}>
+          não encontrados nesta máquina: {missing.map((a) => a.product).join(' · ')}
+        </div>
+      )}
+      {missing.length === 0 && <div style={{ marginBottom: 26 }} />}
 
       {/* chaves */}
       <div className="h2 row" style={{ marginBottom: 4 }}>

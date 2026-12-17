@@ -3,7 +3,8 @@ import { ArrowUp, Square, Mic, MessageSquare, Bot, StickyNote, ListPlus, X, KeyR
 import { call, on } from '../api'
 import { useApp } from '../store'
 import { Md } from './ui'
-import { uid, KIND_COLOR, KIND_LABEL } from '../util'
+import { uid, KIND_LABEL } from '../util'
+import { KIND_GLYPH } from '../theme'
 import type { ApiKeyStatus, ChatMessage, StreamChunk, AgentEvent, MemoryItem } from '@shared/types'
 
 type Mode = 'ask' | 'agent' | 'note' | 'task'
@@ -211,7 +212,7 @@ export function Composer() {
 
   const cur = MODES.find((m) => m.id === mode)!
   return (
-    <div className="composer-wrap">
+    <div className="composer-wrap" data-tour="composer">
       {items.length > 0 && (
         <div className="thread" ref={threadRef}>
           <div className="row" style={{ position: 'sticky', top: -12, marginTop: -4, justifyContent: 'flex-end' }}>
@@ -230,8 +231,8 @@ export function Composer() {
                   <div className="col gap4" style={{ marginBottom: m.content ? 8 : 0 }}>
                     {(m.events ?? []).map((e, j) => (
                       <div key={j} className="row" style={{ fontSize: 12 }}>
-                        <span style={{ width: 6, height: 6, borderRadius: 2, background: KIND_COLOR[e.kind] }} />
-                        <span className="mono" style={{ color: KIND_COLOR[e.kind] }}>
+                        <span className="g muted">{KIND_GLYPH[e.kind] ?? '·'}</span>
+                        <span className="mono">
                           {KIND_LABEL[e.kind] ?? e.kind} · {e.name}
                         </span>
                         <span className="muted ellipsis grow">{e.detail}</span>
@@ -309,7 +310,7 @@ export function Composer() {
             <Mic size={15} />
           </button>
           <button className="send-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => (streaming ? stop() : void send())} disabled={!streaming && !text.trim()} title={streaming ? 'Parar' : 'Enviar (Enter)'}>
-            {streaming ? <Square size={14} fill="#fff" /> : <ArrowUp size={18} strokeWidth={2.4} />}
+            {streaming ? <Square size={14} fill="currentColor" /> : <ArrowUp size={18} strokeWidth={2.4} />}
           </button>
         </div>
       </div>

@@ -71,6 +71,8 @@ pub struct AgentSession {
     pub tokens: Tokens,
     pub events: Vec<AgentEvent>,
     pub attention: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -132,6 +134,10 @@ pub struct Settings {
     pub remote_enabled: bool,
     pub remote_port: u16,
     pub remote_bind: String,
+    pub theme: String,
+    pub hud_enabled: bool,
+    pub hud_corner: String,
+    pub tour_done: bool,
 }
 
 impl Default for Settings {
@@ -162,6 +168,10 @@ impl Default for Settings {
             remote_enabled: true,
             remote_port: 7788,
             remote_bind: "loopback".into(),
+            theme: "dark".into(),
+            hud_enabled: true,
+            hud_corner: "bottom-right".into(),
+            tour_done: false,
         }
     }
 }

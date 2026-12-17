@@ -162,7 +162,7 @@ function SkillsTab({ skills, reload }: { skills: SkillInfo[]; reload: () => Prom
             <div key={s.name + s.path} className={'list-row' + (sel === s ? ' active' : '')} style={{ alignItems: 'flex-start' }} onClick={() => setSel(s)}>
               <div className="grow">
                 <div className="row">
-                  <b className="mono ellipsis grow" style={{ fontSize: 12.5, color: 'var(--k-skill)' }}>
+                  <b className="mono ellipsis grow" style={{ fontSize: 12.5 }}>
                     {s.name}
                   </b>
                   <span className="mono muted" style={{ fontSize: 11 }}>

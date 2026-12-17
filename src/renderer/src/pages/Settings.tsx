@@ -35,7 +35,7 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
 }
 
 export function SettingsPage() {
-  const { settings, setSettings, toast } = useApp()
+  const { settings, setSettings, toast, setTour } = useApp()
   const info = useLoad<{ version: string; dataDir: string }>('app:info')
   const [projects, setProjects] = useState<string[]>([])
   const [testText, setTestText] = useState('feature/AB#48213-ajuste-login')
@@ -50,7 +50,53 @@ export function SettingsPage() {
 
   return (
     <div className="page" style={{ maxWidth: 980 }}>
-      <PageHead eyebrow="Pilothouse" title="Configurações" sub="Tudo fica salvo localmente na pasta de dados do app." />
+      <PageHead eyebrow="Pilothouse" title="Configurações" sub="Tudo fica salvo localmente na pasta de dados do app.">
+        <button className="btn" onClick={() => setTour(true)}>
+          <Info size={13} /> rever o tour
+        </button>
+      </PageHead>
+
+      <Section title="Aparência" sub="Escuro por padrão. Papel é o tema claro.">
+        <div className="row gap16 wrap">
+          <div className="seg">
+            {(
+              [
+                ['dark', 'escuro'],
+                ['light', 'papel'],
+                ['system', 'sistema']
+              ] as const
+            ).map(([id, label]) => (
+              <span key={id} className={s.theme === id ? 'on' : ''} onClick={() => patch({ theme: id })}>
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Indicador de ativação" sub="Quando um agente chama uma skill, carrega uma regra/CLAUDE.md, usa um MCP ou um subagente, um aviso discreto aparece por alguns segundos. Com o Pilothouse em foco, ele aparece no canto da janela; em qualquer outro app, num canto da tela — sem roubar foco nem cliques.">
+        <div className="row gap16 wrap">
+          <span className="row">
+            <Switch on={s.hudEnabled} onChange={(v) => patch({ hudEnabled: v })} /> mostrar fora do app (sobre outras janelas)
+          </span>
+          {s.hudEnabled && (
+            <div className="seg">
+              {(
+                [
+                  ['top-left', '↖'],
+                  ['top-right', '↗'],
+                  ['bottom-left', '↙'],
+                  ['bottom-right', '↘']
+                ] as const
+              ).map(([id, label]) => (
+                <span key={id} className={s.hudCorner === id ? 'on' : ''} onClick={() => patch({ hudCorner: id })} title={id}>
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </Section>
 
       <Section title="Repositórios" sub="O Pilothouse descobre repos pelas sessões dos agentes e pelo Claude Code. Adicione pastas raiz para encontrar o resto (busca até 3 níveis).">
         <div className="col gap4">

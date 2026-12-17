@@ -76,7 +76,7 @@ pub struct FileInfo {
 fn list_claude() -> Vec<FileInfo> {
     let cutoff = now_ms().saturating_sub(MAX_AGE_DAYS * 86_400_000);
     let mut out = vec![];
-    for proj in ls(&claude_dir().join("projects")) {
+    for proj in claude_profiles().into_iter().flat_map(|(_, d)| ls(&d.join("projects"))) {
         if !proj.is_dir {
             continue;
         }
@@ -351,6 +351,7 @@ fn parse_claude(states: &mut HashMap<String, ParseState>, f: &FileInfo) -> Optio
         st.s.id = f.path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         st.s.agent = "claude-code".into();
         st.s.file = key.clone();
+        st.s.profile = f.path.ancestors().find_map(|a| a.file_name()?.to_str()?.strip_prefix(".claude-").map(String::from));
         if f.size > FIRST_READ_MAX {
             st.offset = f.size - FIRST_READ_MAX;
         }
@@ -641,15 +642,40 @@ fn build_repos(sessions: &[AgentSession], settings: &Settings, extra: &[String])
 }
 
 /// Dono do loop de observação: varre a cada ~1,5 s (stat é barato) e emite quando muda.
-pub fn start(on_change: impl Fn(&Snapshot) + Send + 'static) {
+/// Tipos de evento que contam como "ativação" (skill, regra/CLAUDE.md, MCP, subagente, hook, memória).
+const ACT_KINDS: &[&str] = &["skill", "rule", "mcp", "subagent", "hook", "memory"];
+
+pub fn start(on_change: impl Fn(&Snapshot) + Send + 'static, on_activation: impl Fn(Vec<serde_json::Value>) + Send + 'static) {
     std::thread::spawn(move || {
         rescan_roots();
         let mut ticks = 0u32;
+        let mut seen: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        let mut first = true;
         loop {
             let changed = refresh();
             ticks += 1;
-            if changed || ticks % 10 == 0 {
-                on_change(&snapshot());
+            if changed || ticks % 10 == 0 || first {
+                let snap = snapshot();
+                // ativações novas desde o último ciclo (só eventos dos últimos 2 min, para nunca inundar)
+                let recent = iso(now_ms().saturating_sub(120_000));
+                let mut acts = vec![];
+                for s in &snap.sessions {
+                    let last = seen.get(&s.id).cloned().unwrap_or_default();
+                    if !first {
+                        for e in s.events.iter().filter(|e| e.ts > last && e.ts >= recent && ACT_KINDS.contains(&e.kind.as_str())) {
+                            acts.push(serde_json::json!({ "sessionId": s.id, "session": s.title, "repo": s.repo_name, "agent": s.agent, "kind": e.kind, "name": e.name, "detail": e.detail, "ts": e.ts }));
+                        }
+                    }
+                    if let Some(e) = s.events.last() {
+                        seen.insert(s.id.clone(), e.ts.clone());
+                    }
+                }
+                first = false;
+                if !acts.is_empty() {
+                    acts.truncate(12);
+                    on_activation(acts);
+                }
+                on_change(&snap);
             }
             std::thread::sleep(std::time::Duration::from_millis(1500));
         }

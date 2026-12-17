@@ -4,6 +4,7 @@ mod accounts;
 mod ado;
 mod agent;
 mod catalog;
+mod hud;
 mod llm;
 mod memory;
 mod remote;
@@ -23,9 +24,14 @@ use types::*;
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
+/// Eventos vão só para a janela principal (o HUD recebe apenas "activation" e "theme").
 fn emit<S: serde::Serialize + Clone>(ev: &str, payload: S) {
     if let Some(a) = APP.get() {
-        let _ = a.emit(ev, payload);
+        if ev == "theme" {
+            let _ = a.emit(ev, payload);
+        } else {
+            let _ = a.emit_to("main", ev, payload);
+        }
     }
 }
 
@@ -75,6 +81,15 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             }
             if a["patch"].get("scanRoots").is_some() {
                 sessions::rescan_roots();
+            }
+            if before.hud_enabled != after.hud_enabled || before.hud_corner != after.hud_corner {
+                if let Some(app) = APP.get() {
+                    let app = app.clone();
+                    let _ = app.clone().run_on_main_thread(move || hud::sync(&app));
+                }
+            }
+            if before.theme != after.theme {
+                emit("theme", after.theme.clone());
             }
             ok(after)
         }
@@ -161,7 +176,21 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             agent::stop(&s(&a, "streamId"));
             ok(true)
         }
-        "agent:terminal" => ok(agent::open_terminal(&s(&a, "cwd"), a["withClaude"].as_bool().unwrap_or(false))?),
+        "agent:terminal" => {
+            let dir = a["profile"].as_str().and_then(|p| util::claude_profiles().into_iter().find(|(n, _)| n == p && n != "principal")).map(|(_, d)| d);
+            ok(agent::open_terminal(&s(&a, "cwd"), a["withClaude"].as_bool().unwrap_or(false), dir.as_deref())?)
+        }
+        "accounts:addClaude" => {
+            // novo perfil do Claude Code: ~/.claude-<nome>, e um terminal com CLAUDE_CONFIG_DIR para fazer /login
+            let name = util::slugify(&s(&a, "name"));
+            if name.is_empty() {
+                return Err("dê um nome à conta (ex.: trabalho)".into());
+            }
+            let dir = util::home().join(format!(".claude-{name}"));
+            std::fs::create_dir_all(dir.join("projects")).map_err(|e| e.to_string())?;
+            agent::open_terminal(&util::path_str(&util::home()), true, Some(&dir))?;
+            ok(util::path_str(&dir))
+        }
 
         "studio:saveSkill" => ok(studio::save_skill(&s(&a, "name"), &s(&a, "description"), &s(&a, "body"), &s(&a, "scope"), a["path"].as_str().map(String::from))?),
         "studio:readSkill" => studio::read_skill(&s(&a, "path")),
@@ -293,6 +322,9 @@ pub fn run() {
                 }
                 let w2 = w.clone();
                 w.on_window_event(move |e| {
+                    if let tauri::WindowEvent::Focused(f) = e {
+                        hud::set_main_focused(*f);
+                    }
                     if let tauri::WindowEvent::CloseRequested { .. } = e {
                         let max = w2.is_maximized().unwrap_or(false);
                         store::set_meta("maximized", Value::Bool(max));
@@ -301,14 +333,21 @@ pub fn run() {
                                 store::set_meta("bounds", json!({ "x": p.x, "y": p.y, "width": sz.width, "height": sz.height }));
                             }
                         }
+                        // fechar a janela principal encerra o app (o HUD não segura o processo)
+                        w2.app_handle().exit(0);
                     }
                 });
             }
 
-            sessions::start(|snap| {
-                emit("snapshot", snap.clone());
-                remote::broadcast();
-            });
+            let h3 = handle.clone();
+            sessions::start(
+                |snap| {
+                    emit("snapshot", snap.clone());
+                    remote::broadcast();
+                },
+                move |acts| hud::activation(&h3, acts),
+            );
+            hud::sync(&handle);
             transcripts::start(|| emit("transcripts:changed", ()));
             let h2 = handle.clone();
             routines::start(

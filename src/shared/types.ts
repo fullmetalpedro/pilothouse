@@ -62,6 +62,7 @@ export interface AgentSession {
   tokens: { input: number; output: number; cacheRead: number }
   events: AgentEvent[]
   attention?: 'asking' | 'finished' | null
+  profile?: string
 }
 
 export interface Repo {
@@ -239,6 +240,10 @@ export interface Settings {
   remoteEnabled: boolean
   remotePort: number
   remoteBind: 'loopback' | 'lan'
+  theme: 'dark' | 'light' | 'system'
+  hudEnabled: boolean
+  hudCorner: 'bottom-right' | 'top-right' | 'bottom-left' | 'top-left'
+  tourDone: boolean
 }
 
 export interface Snapshot {
@@ -313,3 +318,14 @@ export interface RemoteStatus {
 }
 
 export type Attention = 'asking' | 'finished' | null
+
+export interface Activation {
+  sessionId: string
+  session: string
+  repo: string | null
+  agent: string
+  kind: string
+  name: string
+  detail?: string
+  ts: string
+}

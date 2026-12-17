@@ -134,8 +134,19 @@ pub fn stop(stream_id: &str) {
 }
 
 /// Abre um terminal no repo (Windows Terminal se houver), opcionalmente já com o Claude.
-pub fn open_terminal(cwd: &str, with_claude: bool) -> Result<(), String> {
+pub fn open_terminal(cwd: &str, with_claude: bool, config_dir: Option<&std::path::Path>) -> Result<(), String> {
     let exe = if with_claude { find_claude() } else { None };
+    // Perfil extra do Claude Code: abre um console com CLAUDE_CONFIG_DIR definido só nele.
+    if let Some(dir) = config_dir {
+        use std::os::windows::process::CommandExt;
+        let run = exe.as_ref().map(|e| format!("&& \"{}\"", e.display())).unwrap_or_default();
+        return std::process::Command::new("cmd.exe")
+            .raw_arg(format!("/c start \"Claude Code\" cmd.exe /k \"set CLAUDE_CONFIG_DIR={}{}\"", dir.display(), run))
+            .current_dir(cwd)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+    }
     let wt = local_appdata().join("Microsoft").join("WindowsApps").join("wt.exe");
     let r = if wt.exists() {
         let mut c = std::process::Command::new(wt);

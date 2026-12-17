@@ -19,18 +19,27 @@ o Wispr Flow e o MCP do Azure DevOps já configurado no Claude Code.
 
 | Página | |
 |---|---|
-| **Agentes** | Sessões agrupadas por repo, status ao vivo, quem pede permissão ou terminou, task detectada, últimas ações, skills/regras mais usadas, feed ao vivo. Clique numa sessão para a linha do tempo completa. |
+| **Agentes** | Sessões agrupadas por repo, status ao vivo, quem pede permissão ou terminou, task detectada, última ação e o que foi carregado (✦ skill, § regra, ⌁ MCP, ◇ subagente), feed de atividade. Clique numa sessão para a linha do tempo completa. |
 | **Tasks** | Kanban interno; sessões entram sozinhas na task (por `AB#123`, `feature/12345-x`, `PROJ-12`…). Painel do Azure DevOps: meus itens, sprint, mudar estado, criar, importar, mandar para um agente. |
 | **Memória** | Memórias do Claude por projeto, CLAUDE.md, Codex, Gemini e a memória do próprio Pilothouse (notas e ditados). Editar, apagar (vai para a Lixeira), exportar para um projeto. |
 | **Skills & Regras** | Studio: criar/editar skills (`SKILL.md`), editar CLAUDE.md/AGENTS.md/`.claude/rules`, biblioteca de regras guardada no app e publicada nos repos que você escolher. MCP, hooks, subagentes, comandos, plugins. |
 | **Rotinas** | Prompts agendados (intervalo / diário / manual) que rodam `claude -p` num repo e te notificam. |
 | **Transcrições** | Wispr Flow e uma pasta sua viram memória diária, ligada ao repo e à task que você mencionou. |
-| **Conexões** | Contas detectadas, chaves de API (criptografadas com DPAPI), celular, Tailscale, hooks de atenção, token do widget, MCPs. |
+| **Conexões** | Contas detectadas (só as que têm login; várias contas do Claude Code via `~/.claude-<nome>`), chaves de API (criptografadas com DPAPI), celular, Tailscale, hooks de atenção, token do widget, MCPs. |
 | **Configurações** | Pastas de repos, regras de detecção de task com teste ao vivo, Azure DevOps, Jira, modelos, permissões dos agentes. |
 
 **Barra de digitação** (Ctrl+K, ou Ctrl+Shift+Space de qualquer lugar): perguntar ao Claude/ChatGPT/Gemini
 com contexto dos seus agentes, disparar um agente headless num repo, salvar nota, criar task. Microfone grava
 e transcreve via Groq ou OpenAI (ou use Win+H).
+
+**Indicador de ativação**: quando um agente chama uma skill, carrega uma regra/CLAUDE.md, usa um MCP ou um
+subagente, um aviso discreto aparece por alguns segundos, no canto da janela ou, com outro app em foco (o
+Claude Desktop, por exemplo), num canto da tela, sem roubar foco nem cliques. Desligável em Configurações.
+
+**Tour**: na primeira abertura, um tour de um minuto com spotlight (Esc ou "pular" sai na hora; fica em
+Configurações para rever).
+
+**Temas**: escuro (padrão), papel (claro) ou o do sistema.
 
 **Janela Zen**: sem moldura. Encoste o mouse no topo para minimizar/maximizar/fechar; na borda esquerda para
 a barra lateral. Ctrl+B fixa a barra, Ctrl+1…8 troca de página.
@@ -92,7 +101,7 @@ src-tauri/src/
   routines.rs     agendador de `claude -p`
   remote.rs       servidor do celular (tiny_http), pareamento, SSE, hooks, Tailscale
   ado.rs llm.rs agent.rs transcripts.rs accounts.rs store.rs util.rs
-src/renderer/     React 19 — páginas, barra de digitação, design system cyber white
+src/renderer/     React 19 — páginas, barra de digitação, tema analógico de terminal (escuro e papel)
 ```
 
 Dados do app ficam em `%APPDATA%/dev.pilothouse.app` (JSON + segredos DPAPI). O Pilothouse só lê os arquivos
