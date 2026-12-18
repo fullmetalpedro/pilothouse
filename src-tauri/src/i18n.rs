@@ -71,6 +71,9 @@ fn book() -> &'static HashMap<&'static str, (&'static str, &'static str)> {
         ("Transcrição {x} de {y}", "{x} transcription · {y}", "Transcription {x} du {y}"),
         ("{x} memória", "{x} memory", "{x} mémoire"),
         ("o agente precisa de login", "the agent needs to sign in", "l’agent doit se connecter"),
+        ("Não consegui consultar as atualizações. Confira a conexão e tente de novo.", "Couldn’t check for updates. Check your connection and try again.", "Impossible de vérifier les mises à jour. Vérifiez la connexion et réessayez."),
+        ("A assinatura da atualização não confere; ela não foi instalada.", "The update’s signature doesn’t match, so it wasn’t installed.", "La signature de la mise à jour ne correspond pas : elle n’a pas été installée."),
+        ("Você já está na versão mais recente.", "You’re on the latest version.", "Vous avez déjà la dernière version."),
         ];
         rows.iter().map(|(pt, en, fr)| (*pt, (*en, *fr))).collect()
     })

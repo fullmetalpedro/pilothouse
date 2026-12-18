@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { FolderPlus, X, Plus, Trash2, RefreshCw, Check, Info, Keyboard } from 'lucide-react'
+import { FolderPlus, X, Plus, Trash2, RefreshCw, Check, Info, Keyboard, Download } from 'lucide-react'
 import { useApp, useLoad } from '../store'
-import { call, open } from '../api'
+import { call, on, open } from '../api'
 import { Field, PageHead, Switch } from '../components/ui'
 import { uid } from '../util'
 import type { Settings, TaskRule } from '@shared/types'
@@ -32,6 +32,46 @@ function Section({ title, sub, children }: { title: string; sub?: string; childr
         {sub && <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{sub}</div>}
       </div>
       {children}
+    </div>
+  )
+}
+
+/** Um clique: procura a versão nova no GitHub e, se houver, já baixa, instala e reinicia. */
+function Updater() {
+  const { toast } = useApp()
+  const [st, setSt] = useState<'idle' | 'checking' | 'latest' | 'down'>('idle')
+  const [next, setNext] = useState('')
+  const [pct, setPct] = useState(0)
+  useEffect(() => on<{ pct: number }>('update:progress', (p) => setPct(p.pct)), [])
+  const go = async () => {
+    setSt('checking')
+    try {
+      const u = await call<{ version: string } | null>('update:check')
+      if (!u) return setSt('latest')
+      setNext(u.version)
+      setPct(0)
+      setSt('down')
+      await call('update:install') // o app fecha e volta na versão nova
+    } catch (e) {
+      setSt('idle')
+      toast(String(e), true)
+    }
+  }
+  return (
+    <div className="row">
+      <Download size={13} />
+      <span className="grow muted">
+        {st === 'latest'
+          ? t('Você já está na versão mais recente.')
+          : st === 'down'
+            ? pct < 100
+              ? t('Baixando a versão {v}… {p}%', { v: next, p: String(pct) })
+              : t('Instalando a versão {v}; o Pilothouse reinicia sozinho.', { v: next })
+            : t('Atualizações vêm direto do GitHub, assinadas.')}
+      </span>
+      <button className="btn sm" disabled={st === 'checking' || st === 'down'} onClick={() => void go()}>
+        {st === 'checking' ? t('procurando…') : t('Procurar atualização')}
+      </button>
     </div>
   )
 }
@@ -373,6 +413,7 @@ export function SettingsPage() {
             </button>
           )}
         </div>
+        <Updater />
       </Section>
     </div>
   )

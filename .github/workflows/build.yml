@@ -1,5 +1,6 @@
 # Uma versão para cada sistema: instalador NSIS no Windows e .dmg universal (Intel + Apple Silicon) no macOS.
-# Roda em push de tag v* ou à mão (Actions → build → Run workflow). Os arquivos ficam como artefatos do job.
+# Roda em push de tag v* ou à mão (Actions → build → Run workflow). Os arquivos ficam como artefatos do job;
+# scripts/release.py assina, monta o latest.json do atualizador e publica o release.
 name: build
 
 on:
@@ -20,7 +21,9 @@ jobs:
           - os: macos-latest
             name: macos
             args: --target universal-apple-darwin
-            out: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            out: |
+              src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+              Pilothouse_universal.app.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +39,10 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: npx tauri build ${{ matrix.args }}
+      # pacote da atualização automática no macOS (o .app inteiro); a assinatura é feita fora do CI,
+      # na máquina de quem publica (scripts/release.py), e a chave privada nunca entra no GitHub
+      - if: matrix.name == 'macos'
+        run: tar -czf Pilothouse_universal.app.tar.gz -C src-tauri/target/universal-apple-darwin/release/bundle/macos Pilothouse.app
       - uses: actions/upload-artifact@v4
         with:
           name: pilothouse-${{ matrix.name }}

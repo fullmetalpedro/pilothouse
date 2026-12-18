@@ -140,6 +140,13 @@ export const en: Record<string, string> = {
   "ditado do {os} (sem chave de transcrição)": "{os} dictation (no transcription key needed)",
   "Sobre": "About",
   "abrir pasta de dados": "open data folder",
+  "Você já está na versão mais recente.": "You’re on the latest version.",
+  "Baixando a versão {v}… {p}%": "Downloading version {v}… {p}%",
+  "Instalando a versão {v}; o Pilothouse reinicia sozinho.": "Installing version {v}. Pilothouse will restart on its own.",
+  "Atualizações vêm direto do GitHub, assinadas.": "Updates come straight from GitHub, signed.",
+  "procurando…": "checking…",
+  "Procurar atualização": "Check for updates",
+  "Pilothouse {v} disponível. Atualize em Configurações → Sobre.": "Pilothouse {v} is out. Update in Settings → About.",
 }
 export const fr: Record<string, string> = {
   "Copiado": "Copié",
@@ -282,4 +289,11 @@ export const fr: Record<string, string> = {
   "ditado do {os} (sem chave de transcrição)": "dictée {os} (sans clé de transcription)",
   "Sobre": "À propos",
   "abrir pasta de dados": "ouvrir le dossier de données",
+  "Você já está na versão mais recente.": "Vous avez déjà la dernière version.",
+  "Baixando a versão {v}… {p}%": "Téléchargement de la version {v}… {p} %",
+  "Instalando a versão {v}; o Pilothouse reinicia sozinho.": "Installation de la version {v} ; Pilothouse redémarre tout seul.",
+  "Atualizações vêm direto do GitHub, assinadas.": "Les mises à jour viennent directement de GitHub, signées.",
+  "procurando…": "recherche…",
+  "Procurar atualização": "Rechercher une mise à jour",
+  "Pilothouse {v} disponível. Atualize em Configurações → Sobre.": "Pilothouse {v} est disponible. Mettez à jour dans Réglages → À propos.",
 }

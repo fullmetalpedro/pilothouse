@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Bot, ListTodo, Brain, BookMarked, Repeat, AudioLines, PlugZap, Settings2, Pin, PinOff, Minus, Square, X, Copy, GitBranch, Search, ChevronRight } from 'lucide-react'
 import { AppProvider, useApp, type Page } from './store'
-import { win } from './api'
+import { win, call } from './api'
 import { Composer } from './components/Composer'
 import { isGeneral, byTask } from './util'
 import type { AgentSession } from '@shared/types'
@@ -119,6 +119,27 @@ function Shell() {
   const [maxed, setMaxed] = useState(false)
   const [allRepos, setAllRepos] = useState(false)
   const hideT = useRef(0)
+  const { toast } = useApp()
+
+  // versão nova: avisa uma vez ao abrir (e a cada 6 h); instalar fica em Configurações → Sobre
+  useEffect(() => {
+    let told = ''
+    const look = () =>
+      call<{ version: string } | null>('update:check')
+        .then((u) => {
+          if (u && u.version !== told) {
+            told = u.version
+            toast(t('Pilothouse {v} disponível. Atualize em Configurações → Sobre.', { v: u.version }))
+          }
+        })
+        .catch(() => {})
+    const first = setTimeout(look, 8000)
+    const every = setInterval(look, 6 * 3600 * 1000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(every)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Zen: cromo escondido, revelado por hover nas bordas
   useEffect(() => {

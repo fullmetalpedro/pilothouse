@@ -67,11 +67,13 @@ terminal), and a phone view over your tailnet.
 
 Download the installer for your system from [`releases/`](releases/) and run it. Checks and
 troubleshooting are in **[INSTALL.md](INSTALL.md)**, written so an agent can follow it for you, too.
+After that, updates come through the app: **Settings → About → Check for updates** downloads the new
+version, checks its signature, installs it and restarts. You also get a notice when a new version is out.
 
 | | Installer | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.2_x64-setup.exe` | per-user, no admin, ~4 MB |
-| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.2_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.3_x64-setup.exe` | per-user, no admin, ~4 MB |
+| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.3_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
 
 Chatting with agents requires [Claude Code](https://docs.claude.com/en/docs/claude-code). Codex and Gemini CLI
 sessions are shown when present.

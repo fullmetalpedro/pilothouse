@@ -19,6 +19,7 @@ mod sysrule;
 mod taskdetect;
 mod transcripts;
 mod types;
+mod update;
 mod util;
 
 use serde_json::{json, Value};
@@ -320,6 +321,17 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             let r = app.dialog().file().blocking_pick_folder();
             ok(r.map(|p| p.to_string()))
         }
+        "update:check" => update::check(),
+        "update:install" => {
+            // um aviso por ponto percentual, não um por pedaço baixado
+            let last = std::sync::atomic::AtomicU64::new(u64::MAX);
+            update::install(move |got, total| {
+                let pct = total.filter(|t| *t > 0).map(|t| got * 100 / t).unwrap_or(0);
+                if last.swap(pct, std::sync::atomic::Ordering::Relaxed) != pct {
+                    emit("update:progress", json!({ "got": got, "total": total, "pct": pct }));
+                }
+            })
+        }
         "app:info" => ok(json!({ "version": env!("CARGO_PKG_VERSION"), "dataDir": util::path_str(&store::dir()) })),
         other => Err(format!("comando desconhecido: {other}")),
     }
@@ -351,6 +363,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, sc, ev| {

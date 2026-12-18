@@ -26,6 +26,13 @@ it puts LLVM-MinGW on PATH and builds in `$LOCALAPPDATA/ph-target` (short paths)
 The Windows installer lands in `$LOCALAPPDATA/ph-target/release/bundle/nsis/`. macOS builds need a Mac
 or the GitHub Actions workflow in `.github/workflows/build.yml` (matrix: windows-latest, macos-latest).
 
+**Releases and auto-update.** Push a `v*` tag; CI builds both systems. Then run
+`python scripts/release.py <version> <folder> notes.md` with the Windows `.exe`, the `.dmg` and the
+`Pilothouse_universal.app.tar.gz` from the `pilothouse-macos` artifact in `<folder>`. It signs the update
+packages with the updater key (kept only on the publisher's machine, `~/.tauri/pilothouse.key`; its public
+half is in `tauri.conf.json`), writes `latest.json` and publishes the release. The app checks
+`releases/latest/download/latest.json`. Losing the key means users must reinstall by hand once.
+
 **Before you say it works:** `npm run typecheck` and `npm test` must be clean. For UI changes, build,
 install, and look at the real window — the app reads live agent files, so mocks miss most bugs.
 
