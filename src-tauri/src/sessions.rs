@@ -190,6 +190,10 @@ fn ingest(st: &mut ParseState, o: &Value) {
         if ts > st.s.last_activity {
             st.s.last_activity = ts.clone();
         }
+        // só a conversa conta tempo: linhas de controle (fila, anexos) chegam junto com o pedido seguinte
+        if matches!(o["type"].as_str(), Some("user" | "assistant")) {
+            st.s.timeline.tick(&ts);
+        }
     }
     match o["type"].as_str().unwrap_or("") {
         "custom-title" => st.custom_title = o["customTitle"].as_str().map(String::from),
@@ -255,9 +259,10 @@ fn ingest(st: &mut ParseState, o: &Value) {
                 }
             }
             let t = text_of(c);
-            if !t.is_empty() && !is_noise(&t) && o["isMeta"] != true && o["isSidechain"] != true {
+            if !t.is_empty() && !is_noise(&t) && o["isMeta"] != true && o["isSidechain"] != true && o["isCompactSummary"] != true {
                 let clean = strip_reminders(&t);
                 if !clean.is_empty() {
+                    st.s.timeline.prompt(&ts);
                     st.s.turns += 1;
                     st.s.last_prompt = Some(clip(&clean, 280));
                     if st.first_prompt.is_none() {
@@ -281,10 +286,8 @@ fn ingest(st: &mut ParseState, o: &Value) {
                 st.s.tokens.cache_read += u["cache_read_input_tokens"].as_u64().unwrap_or(0);
             }
             for part in m["content"].as_array().into_iter().flatten() {
-                if part["type"] == "text" {
-                    if let Some(t) = part["text"].as_str().and_then(crate::sysrule::scan_tag) {
-                        st.s.tag = Some(t);
-                    }
+                if let (Some(t), false) = (part["text"].as_str(), o["isSidechain"] == true) {
+                    st.s.timeline.text(t, &ts);
                 }
                 if part["type"] != "tool_use" {
                     continue;
@@ -414,6 +417,7 @@ fn parse_codex(f: &FileInfo) -> Option<AgentSession> {
             if ts > s.last_activity {
                 s.last_activity = ts.clone();
             }
+            s.timeline.tick(&ts);
         }
         let p = &o["payload"];
         match o["type"].as_str().unwrap_or("") {
@@ -459,14 +463,15 @@ fn parse_codex(f: &FileInfo) -> Option<AgentSession> {
                     s.last_action = Some(if detail.is_empty() { name } else { format!("{name} · {}", clip(&detail, 100)) });
                 } else if t == "message" && p["role"] == "assistant" {
                     for c in p["content"].as_array().into_iter().flatten() {
-                        if let Some(tag) = c["text"].as_str().and_then(crate::sysrule::scan_tag) {
-                            s.tag = Some(tag);
+                        if let Some(t) = c["text"].as_str() {
+                            s.timeline.text(t, &ts);
                         }
                     }
                 } else if t == "message" && p["role"] == "user" {
                     let txt = p["content"].as_array().into_iter().flatten().filter_map(|c| c["text"].as_str()).collect::<Vec<_>>().join(" ");
                     let txt = txt.trim();
                     if !txt.is_empty() && !txt.starts_with('<') && !txt.starts_with('#') {
+                        s.timeline.prompt(&ts);
                         s.turns += 1;
                         s.last_prompt = Some(clip(txt, 280));
                         if s.title.is_empty() {
@@ -498,6 +503,47 @@ fn parse_codex(f: &FileInfo) -> Option<AgentSession> {
 }
 
 // ---------------- snapshot ----------------
+
+/// Trechos da sessão já com a tarefa resolvida e as marcas manuais aplicadas.
+/// A tarefa vem do que o agente declarou; sem declaração, de um card no título ou no pedido. A branch
+/// não entra: ela diz onde o repo está, não em que a sessão trabalhou.
+fn session_tasks(s: &AgentSession, settings: &Settings, marks: &Value) -> Vec<SessionTask> {
+    s.timeline
+        .segs
+        .iter()
+        .map(|g| {
+            let task = match g.tag.as_deref() {
+                Some(t) => Some(crate::sysrule::tag_to_task(t, settings)),
+                None => taskdetect::detect(&[Some(&s.title), s.last_prompt.as_deref()], settings),
+            };
+            let key = format!("{}|{}", s.id, task.as_ref().map(|t| t.id.as_str()).unwrap_or(""));
+            let (done, manual) = match &marks[&key] {
+                Value::String(at) => (Some(at.clone()), true),
+                Value::Bool(false) => (None, true),
+                _ => (g.done.clone(), false),
+            };
+            SessionTask { task, start: g.start.clone(), end: g.end.clone(), active_min: (g.active_ms / 60_000) as u32, done, manual, checks: g.checks }
+        })
+        .collect()
+}
+
+/// Marca (true), desmarca (false) ou devolve ao automático (None) a conclusão de uma tarefa numa sessão.
+pub fn mark_done(session: &str, task: &str, done: Option<bool>) {
+    let mut m = store::meta("taskDone");
+    if !m.is_object() {
+        m = Value::Object(Default::default());
+    }
+    let key = format!("{session}|{task}");
+    match done {
+        Some(true) => m[&key] = Value::String(now_iso()),
+        Some(false) => m[&key] = Value::Bool(false),
+        None => {
+            m.as_object_mut().unwrap().remove(&key);
+        }
+    }
+    store::set_meta("taskDone", m);
+    refresh();
+}
 
 fn known_repo_paths() -> Vec<String> {
     let mut out = vec![];
@@ -568,6 +614,7 @@ pub fn rescan_roots() {
 /// Recalcula o snapshot. Retorna true se algo mudou.
 pub fn refresh() -> bool {
     let settings = store::settings();
+    let marks = store::meta("taskDone");
     let now = now_ms();
     let mut files: Vec<(FileInfo, bool)> = list_claude().into_iter().map(|f| (f, true)).chain(list_codex().into_iter().map(|f| (f, false))).collect();
     files.sort_by(|a, b| b.0.mtime.cmp(&a.0.mtime));
@@ -608,11 +655,8 @@ pub fn refresh() -> bool {
         if let (Some(r), None, false) = (&root, &s.branch, s.status == "done") {
             s.branch = git_branch(r);
         }
-        // a tarefa declarada pelo agente (regra do sistema) vale mais que a detecção por padrão
-        s.task = match s.tag.as_deref() {
-            Some(t) => Some(crate::sysrule::tag_to_task(t, &settings)),
-            None => taskdetect::detect(&[s.branch.as_deref(), Some(&s.title), s.last_prompt.as_deref()], &settings),
-        };
+        s.tasks = session_tasks(&s, &settings, &marks);
+        s.task = s.tasks.last().and_then(|t| t.task.clone());
         s.attention = i.attention.get(&s.id).and_then(|(st, ts)| if st == "finished" && now - ts > 30 * 60_000 { None } else { Some(st.clone()) });
         sessions.push(s);
     }
@@ -627,7 +671,7 @@ pub fn refresh() -> bool {
         let old = &i.snapshot;
         old.sessions.len() != sessions.len()
             || old.repos.len() != repos.len()
-            || old.sessions.iter().zip(sessions.iter()).any(|(a, b)| a.id != b.id || a.last_activity != b.last_activity || a.status != b.status || a.attention != b.attention || a.task.as_ref().map(|t| &t.id) != b.task.as_ref().map(|t| &t.id))
+            || old.sessions.iter().zip(sessions.iter()).any(|(a, b)| a.id != b.id || a.last_activity != b.last_activity || a.status != b.status || a.attention != b.attention || a.tasks != b.tasks)
     };
     i.snapshot = Snapshot { sessions, repos, generated_at: now_iso() };
     changed

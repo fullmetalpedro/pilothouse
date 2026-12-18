@@ -47,6 +47,7 @@ src-tauri/src/
   sysrule.rs      the "system rule" block written to each agent's global instructions (pt/en/fr)
   i18n.rs         backend phrasebook (pt key → en/fr)
   taskdetect.rs   regex → task (Azure DevOps / Jira)
+  timeline.rs     per-session task segments: start, end, active minutes, done (agent mark, full checklist or user)
   prs.rs          PR Watcher: ADO pull requests → columns, its own window ("prs"), 3-min notifier
   update.rs       in-app update (tauri-plugin-updater, signed latest.json on GitHub Releases)
   catalog.rs studio.rs memory.rs routines.rs remote.rs ado.rs llm.rs transcripts.rs accounts.rs store.rs util.rs
@@ -55,6 +56,7 @@ src/renderer/src/
   components/Chat.tsx FilePanel.tsx    chat view + side panel (files touched, diffs, previews)
   components/PrWatcher.tsx             the PR window (main.tsx picks it when window.__PH_VIEW__ === 'prs')
   components/Rich.tsx                  markdown, ```chart (SVG), ```html/```svg (sandboxed iframe)
+  components/DayLog.tsx                what got done on a day (top of Tarefas), from the task segments
   components/Composer.tsx NewSession.tsx Hud.tsx Tour.tsx ui.tsx
   pages/*.tsx                          Agents, Tasks, Library (skills & rules), Memory, Routines, …
   i18n/                                t() and dictionaries (see docs/i18n.md)

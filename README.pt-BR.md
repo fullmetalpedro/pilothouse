@@ -28,6 +28,11 @@ sessão** —, com um chat de verdade para cada sessão e um painel lateral com 
 ou alterou. O **+** ao lado de um repositório abre uma sessão nova nele; conta, permissão e se roda numa
 worktree nova são opcionais.
 
+Cada sessão é dividida pelas tarefas em que trabalhou: uma sessão que passou por três tarefas conta nas três, cada
+uma com seu início, fim e tempo ativo (pausas de mais de 15 minutos não contam). A tarefa fica concluída quando o
+agente avisa, quando o checklist dela fica todo marcado ou quando você clica nela. **Tarefas** abre com o seu dia: no
+que você trabalhou, de que horas a que horas e o que terminou, pronto para copiar num apontamento de horas.
+
 Nada para configurar: ele usa as contas que já estão logadas na sua máquina.
 
 ## O que tem
@@ -78,8 +83,8 @@ versão nova, confere a assinatura, instala e reinicia. Quando sai versão nova,
 
 | | Instalador | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.5_x64-setup.exe` | por usuário, sem admin, ~4 MB |
-| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.5_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.6_x64-setup.exe` | por usuário, sem admin, ~4 MB |
+| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.6_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
 
 Para conversar com os agentes é preciso o [Claude Code](https://docs.claude.com/en/docs/claude-code). Sessões
 do Codex e do Gemini CLI aparecem quando existem.

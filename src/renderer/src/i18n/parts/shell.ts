@@ -158,7 +158,20 @@ export const en: Record<string, string> = {
   'Onde o agente trabalha': 'Where the agent works',
   'no repo ({branch})': 'in the repo ({branch})',
   'numa worktree nova': 'in a new worktree',
-  'Não deu para criar a worktree: {erro}': "Couldn't create the worktree: {erro}"
+  'Não deu para criar a worktree: {erro}': "Couldn't create the worktree: {erro}",
+  // tarefas concluídas e o dia
+  'Concluída — clique para reabrir': 'Done — click to reopen',
+  'Marcar como concluída': 'Mark as done',
+  'Hoje': 'Today',
+  'Dia anterior': 'Previous day',
+  'Próximo dia': 'Next day',
+  'concluídas': 'done',
+  '{d} ativas': '{d} active',
+  'nada registrado': 'nothing logged',
+  'Copiar o dia como lista': 'Copy the day as a list',
+  'copiar': 'copy',
+  'Dia copiado': 'Day copied',
+  'Sessão sem tarefa declarada': 'Session with no declared task'
 }
 
 export const fr: Record<string, string> = {
@@ -317,5 +330,17 @@ export const fr: Record<string, string> = {
   'Onde o agente trabalha': 'Où travaille l’agent',
   'no repo ({branch})': 'dans le dépôt ({branch})',
   'numa worktree nova': 'dans un nouveau worktree',
-  'Não deu para criar a worktree: {erro}': 'Impossible de créer le worktree : {erro}'
+  'Não deu para criar a worktree: {erro}': 'Impossible de créer le worktree : {erro}',
+  'Concluída — clique para reabrir': 'Terminée — cliquez pour rouvrir',
+  'Marcar como concluída': 'Marquer comme terminée',
+  'Hoje': "Aujourd'hui",
+  'Dia anterior': 'Jour précédent',
+  'Próximo dia': 'Jour suivant',
+  'concluídas': 'terminées',
+  '{d} ativas': '{d} actives',
+  'nada registrado': 'rien de noté',
+  'Copiar o dia como lista': 'Copier la journée en liste',
+  'copiar': 'copier',
+  'Dia copiado': 'Journée copiée',
+  'Sessão sem tarefa declarada': 'Session sans tâche déclarée'
 }

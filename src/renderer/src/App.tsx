@@ -3,7 +3,7 @@ import { Bot, GitPullRequest, ListTodo, Brain, BookMarked, Repeat, AudioLines, P
 import { AppProvider, useApp, type Page } from './store'
 import { win, call, on } from './api'
 import { Composer } from './components/Composer'
-import { isGeneral, byTask } from './util'
+import { isGeneral, byTask, sessionState, markDone, dur } from './util'
 import type { AgentSession } from '@shared/types'
 import { Tour } from './components/Tour'
 import { AgentsPage } from './pages/Agents'
@@ -80,10 +80,10 @@ function TreeNode(p: { id: string; open: boolean; onToggle: () => void; label: s
   )
 }
 
-function SessionLeaf({ s, onOpen, active }: { s: AgentSession; onOpen: () => void; active?: boolean }) {
+function SessionLeaf({ s, onOpen, active, task }: { s: AgentSession; onOpen: () => void; active?: boolean; task?: string }) {
   return (
     <div className={'leaf click' + (active ? ' active' : '')} onClick={onOpen} title={s.title}>
-      <span className={'dot ' + (s.attention === 'asking' ? 'ask' : s.status === 'live' ? 'live' : '')} />
+      <span className={'dot ' + sessionState(s, task)} />
       <span className="ellipsis grow">{s.title}</span>
     </div>
   )
@@ -223,7 +223,8 @@ function Shell() {
   const repoNodes = (list: typeof snap.repos) =>
     list.map((r) => {
       const ss = snap.sessions.filter((x) => x.repoName === r.name && !isGeneral(x))
-      const tasks = byTask(ss.slice(0, 24))
+      // só as tarefas da última semana (ou ainda em aberto com sessão viva)
+      const tasks = byTask(ss.slice(0, 24), (k) => Date.parse(k.end) > weekAgo)
       const def = r.liveSessions > 0
       return (
         <TreeNode
@@ -242,16 +243,23 @@ function Shell() {
             go('agents')
           }}
         >
-          {ss.length === 0 && <div className="leaf muted">{t('sem sessões')}</div>}
+          {tasks.length === 0 && <div className="leaf muted">{t('sem sessões')}</div>}
           {tasks.map((tk) => (
             <div key={tk.key || '_'} className="task-node">
-              {(tk.key || tasks.length > 1) && (
-                <div className="task-label ellipsis" title={tk.label}>
-                  {tk.label}
-                </div>
-              )}
+              <div className={'task-label' + (tk.done ? ' done' : '')} title={tk.key ? `${tk.label} · ${dur(tk.activeMin)}` : undefined}>
+                {tk.key ? (
+                  <span
+                    className="tk-mark click"
+                    onClick={() => void markDone(tk, !tk.done).catch((e) => toast(String(e), true))}
+                    title={tk.done ? t('Concluída — clique para reabrir') : t('Marcar como concluída')}
+                  >
+                    {tk.done ? '✓' : '○'}
+                  </span>
+                ) : null}
+                <span className="ellipsis grow">{tk.label}</span>
+              </div>
               {tk.sessions.slice(0, 4).map((x) => (
-                <SessionLeaf key={x.id} s={x} active={openSession === x.id} onOpen={() => setOpenSession(x.id)} />
+                <SessionLeaf key={x.id} s={x} task={tk.key} active={openSession === x.id} onOpen={() => setOpenSession(x.id)} />
               ))}
             </div>
           ))}

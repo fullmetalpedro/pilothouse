@@ -3,6 +3,7 @@ import { Plus, RefreshCw, ExternalLink, Bot, ListPlus, Trash2, Settings2, Link2 
 import { useApp, useLoad } from '../store'
 import { call, open } from '../api'
 import { Empty, Field, Modal, PageHead, Tabs } from '../components/ui'
+import { DayLog } from '../components/DayLog'
 import { ago } from '../util'
 import { t, tn } from '../i18n'
 import type { AdoWorkItem, InternalTask, TaskRef } from '@shared/types'
@@ -43,6 +44,8 @@ export function TasksPage() {
           <Plus size={13} /> {t('Nova tarefa')}
         </button>
       </PageHead>
+
+      <DayLog />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 440px', gap: 20, alignItems: 'start' }}>
         <div className="kanban" data-tour="tasks-board">

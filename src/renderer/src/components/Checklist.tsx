@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { t } from '../i18n'
+import { call } from '../api'
 
 // Checklist da sessão: a regra do sistema pede ao agente uma lista "- [ ] …" nas demandas de várias
 // etapas, repetida com "- [x]" a cada avanço. Fica presa acima do composer; o dev também marca à mão,
@@ -38,7 +39,7 @@ const load = (key: string): Record<string, boolean> => {
   }
 }
 
-export function Checklist({ texts, sid }: { texts: string[]; sid: string }) {
+export function Checklist({ texts, sid, task }: { texts: string[]; sid: string; task?: string }) {
   const items = useMemo(() => lastChecklist(texts), [texts])
   const key = 'ph.check.' + sid
   const [mine, setMine] = useState(() => load(key))
@@ -60,6 +61,9 @@ export function Checklist({ texts, sid }: { texts: string[]; sid: string }) {
     if (v !== it.done) m[it.text] = v // igual ao agente: não precisa de marca manual
     setMine(m)
     localStorage.setItem(key, JSON.stringify(m))
+    // a mão fechou (ou reabriu) o checklist: a tarefa da sessão acompanha
+    const all = items.every((x, i) => (x === it ? v : done[i]))
+    if (task && all !== (n === items.length)) void call('session:done', { id: sid, taskId: task, done: all })
   }
   const flip = () => {
     setOpen(!open)

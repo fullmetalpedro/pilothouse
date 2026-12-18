@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../store'
-import { ago, isGeneral, byTask } from '../util'
+import { ago, isGeneral, byTask, sessionState } from '../util'
 import { KIND_GLYPH } from '../theme'
 import { t } from '../i18n'
 import type { AgentSession } from '@shared/types'
@@ -100,7 +100,7 @@ export function AgentsPage() {
 
 function Row({ s, onOpen, pulse, tour }: { s: AgentSession; onOpen: () => void; pulse: boolean; tour: boolean }) {
   const skill = Object.keys(s.skills)[0]
-  const state = s.attention === 'asking' ? 'ask' : s.status === 'live' ? 'live' : ''
+  const state = sessionState(s)
   return (
     <div data-tour={tour ? 'agent-card' : undefined} className={'srow' + (pulse ? ' pulse' : '')} onClick={onOpen}>
       <span className={'dot ' + state} />

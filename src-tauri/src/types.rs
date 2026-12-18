@@ -14,7 +14,7 @@ pub struct AgentEvent {
     pub detail: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskRef {
     pub id: String,
@@ -73,9 +73,27 @@ pub struct AgentSession {
     pub attention: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
-    /// tarefa declarada pelo próprio agente (regra do sistema), ex.: "AB#48213 Ajustar login" ou "geral"
+    /// trechos da sessão por tarefa, na ordem (ver timeline.rs)
+    pub tasks: Vec<SessionTask>,
     #[serde(skip)]
-    pub tag: Option<String>,
+    pub timeline: crate::timeline::Timeline,
+}
+
+/// Um trecho de uma sessão dedicado a uma tarefa.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionTask {
+    pub task: Option<TaskRef>,
+    pub start: String,
+    pub end: String,
+    /// minutos com atividade (pausas de mais de 15 min não contam)
+    pub active_min: u32,
+    /// quando foi concluída (marca do agente, checklist todo marcado ou o usuário)
+    pub done: Option<String>,
+    /// o usuário marcou ou desmarcou à mão
+    pub manual: bool,
+    /// último checklist: [marcados, total]
+    pub checks: Option<(u32, u32)>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

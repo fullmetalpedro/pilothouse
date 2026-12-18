@@ -18,6 +18,7 @@ mod store;
 mod studio;
 mod sysrule;
 mod taskdetect;
+mod timeline;
 mod transcripts;
 mod types;
 mod update;
@@ -185,6 +186,10 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
         "session:messages" => ok(chat::messages(&s(&a, "file"))),
         "agent:stop" => {
             agent::stop(&s(&a, "streamId"));
+            ok(true)
+        }
+        "session:done" => {
+            sessions::mark_done(&s(&a, "id"), &s(&a, "taskId"), a["done"].as_bool());
             ok(true)
         }
         "git:worktree" => ok(agent::worktree(&s(&a, "repo"), &s(&a, "prompt"))?),
@@ -445,6 +450,9 @@ mod smoke {
         println!("sessions={} repos={} em {:?}", snap.sessions.len(), snap.repos.len(), t.elapsed());
         for s in snap.sessions.iter().take(5) {
             println!("- [{}] {} | {:?} {:?} | task={:?} | tools={} skills={:?} rules={} mcp={:?}", s.status, s.title, s.repo_name, s.branch, s.task.as_ref().map(|t| &t.label), s.tool_calls, s.skills, s.rules.len(), s.mcp);
+            for k in &s.tasks {
+                println!("    {} → {} {}min done={:?} {:?}", k.start, k.end, k.active_min, k.done, k.task.as_ref().map(|t| &t.label));
+            }
         }
         let t = std::time::Instant::now();
         super::sessions::refresh();

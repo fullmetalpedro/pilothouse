@@ -201,7 +201,7 @@ export function ChatView({ id }: { id: string }) {
           ))}
         </div>
       </div>
-      {s ? <Composer session={s} base={items.length} top={<Checklist texts={said} sid={s.id} />} /> : <div className="composer-spacer" />}
+      {s ? <Composer session={s} base={items.length} top={<Checklist texts={said} sid={s.id} task={s.task && s.task.id !== 'geral' ? s.task.id : undefined} />} /> : <div className="composer-spacer" />}
       </div>
       {panel && (
         <FilePanel

@@ -25,7 +25,12 @@ Esta máquina organiza as sessões de agentes por repositório e tarefa. Na prim
 O Pilothouse mostra suas respostas em markdown completo. Para comparar números, um bloco de código chart com JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} vira gráfico (bar, line, area, pie, donut); blocos mermaid viram diagrama; blocos html ou svg viram visual animado isolado. Use só quando ajudar a entender."#
     };
 }
-pub const DEFAULT_PT: &str = concat!(base_pt!(), "\n\n", r#"Quando a demanda tiver várias etapas, inclusive fora do código (p.ex. testar a entrega de outro dev: rodar os testes no Azure DevOps, abrir o bug, avisar quem fez), comece com um checklist em markdown, um item curto por etapa, como - [ ] Rodar os testes no DevOps. O Pilothouse fixa esse checklist na sessão para o dev acompanhar e marcar. A cada avanço, repita a lista inteira com - [x] nos itens que você concluiu e conferiu; deixe em aberto o que depende de outra pessoa ou que você não pôde confirmar. Mantenha o texto de cada item igual entre as versões; um comentário vai depois de um travessão, como - [ ] Rodar os testes — sem permissão para executar. Pedido de uma etapa só não precisa de checklist."#);
+macro_rules! check_pt {
+    () => {
+        r#"Quando a demanda tiver várias etapas, inclusive fora do código (p.ex. testar a entrega de outro dev: rodar os testes no Azure DevOps, abrir o bug, avisar quem fez), comece com um checklist em markdown, um item curto por etapa, como - [ ] Rodar os testes no DevOps. O Pilothouse fixa esse checklist na sessão para o dev acompanhar e marcar. A cada avanço, repita a lista inteira com - [x] nos itens que você concluiu e conferiu; deixe em aberto o que depende de outra pessoa ou que você não pôde confirmar. Mantenha o texto de cada item igual entre as versões; um comentário vai depois de um travessão, como - [ ] Rodar os testes — sem permissão para executar. Pedido de uma etapa só não precisa de checklist."#
+    };
+}
+pub const DEFAULT_PT: &str = concat!(base_pt!(), "\n\n", check_pt!(), "\n\n", r#"Quando a tarefa estiver concluída (entregue e conferida, sem nada pendente da sua parte), escreva o mesmo comentário invisível trocando tarefa por concluida, com o mesmo valor, como pilothouse: concluida="AB#48213 Ajustar login". O Pilothouse usa isso para registrar o que foi feito no dia. Se o trabalho voltar a essa tarefa depois, declare a tarefa de novo."#);
 
 /// Versões anteriores (sem o checklist; antes, sem a linha dos gráficos): conta como regra pronta e é trocada pela atual.
 const PREV_PT_1: &str = r#"## Organização das sessões (Pilothouse)
@@ -49,7 +54,12 @@ This machine groups agent sessions by repository and task. In your first reply o
 Pilothouse renders your replies as full markdown. To compare numbers, a chart code block containing JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} becomes a chart (bar, line, area, pie, donut); mermaid blocks become diagrams; html or svg code blocks become a sandboxed, animated visual. Use them only when they help."#
     };
 }
-pub const DEFAULT_EN: &str = concat!(base_en!(), "\n\n", r#"When the request has several steps, including ones outside the code (e.g. testing another dev's delivery: run the tests in Azure DevOps, file the bug, tell whoever built it), start with a markdown checklist, one short item per step, like - [ ] Run the tests in DevOps. Pilothouse pins that checklist to the session so the dev can follow and tick it. Each time you make progress, repeat the whole list with - [x] on the items you finished and verified; leave open what depends on someone else or what you couldn't confirm. Keep each item's wording the same across versions; put a comment after an em dash, like - [ ] Run the tests — no permission to execute. A one-step request needs no checklist."#);
+macro_rules! check_en {
+    () => {
+        r#"When the request has several steps, including ones outside the code (e.g. testing another dev's delivery: run the tests in Azure DevOps, file the bug, tell whoever built it), start with a markdown checklist, one short item per step, like - [ ] Run the tests in DevOps. Pilothouse pins that checklist to the session so the dev can follow and tick it. Each time you make progress, repeat the whole list with - [x] on the items you finished and verified; leave open what depends on someone else or what you couldn't confirm. Keep each item's wording the same across versions; put a comment after an em dash, like - [ ] Run the tests — no permission to execute. A one-step request needs no checklist."#
+    };
+}
+pub const DEFAULT_EN: &str = concat!(base_en!(), "\n\n", check_en!(), "\n\n", r#"When the task is finished (delivered and verified, nothing left on your side), write the same invisible comment with done in place of task, keeping the value, like pilothouse: done="AB#48213 Fix login". Pilothouse uses it to record what got done each day. If the work comes back to that task later, declare the task again."#);
 
 macro_rules! base_fr {
     () => {
@@ -64,9 +74,16 @@ Cette machine regroupe les sessions d'agents par dépôt et par tâche. Dans vot
 Pilothouse affiche vos réponses en markdown complet. Pour comparer des chiffres, un bloc de code chart contenant du JSON {"type":"bar","labels":[…],"series":[{"name":"…","data":[…]}]} devient un graphique (bar, line, area, pie, donut) ; les blocs mermaid deviennent des diagrammes ; les blocs html ou svg deviennent un visuel animé isolé. Ne les utilisez que s'ils aident à comprendre."#
     };
 }
-pub const DEFAULT_FR: &str = concat!(base_fr!(), "\n\n", r#"Quand la demande comporte plusieurs étapes, y compris hors du code (p. ex. tester la livraison d'un autre dev : lancer les tests dans Azure DevOps, ouvrir le bug, prévenir l'auteur), commencez par une checklist en markdown, un élément court par étape, comme - [ ] Lancer les tests dans DevOps. Pilothouse épingle cette checklist dans la session pour que le dev la suive et la coche. À chaque avancée, reprenez la liste entière avec - [x] sur les éléments terminés et vérifiés ; laissez ouvert ce qui dépend de quelqu'un d'autre ou que vous n'avez pas pu confirmer. Gardez le même libellé pour chaque élément d'une version à l'autre ; un commentaire vient après un tiret cadratin, comme - [ ] Lancer les tests — pas la permission de les exécuter. Une demande d'une seule étape n'a pas besoin de checklist."#);
+macro_rules! check_fr {
+    () => {
+        r#"Quand la demande comporte plusieurs étapes, y compris hors du code (p. ex. tester la livraison d'un autre dev : lancer les tests dans Azure DevOps, ouvrir le bug, prévenir l'auteur), commencez par une checklist en markdown, un élément court par étape, comme - [ ] Lancer les tests dans DevOps. Pilothouse épingle cette checklist dans la session pour que le dev la suive et la coche. À chaque avancée, reprenez la liste entière avec - [x] sur les éléments terminés et vérifiés ; laissez ouvert ce qui dépend de quelqu'un d'autre ou que vous n'avez pas pu confirmer. Gardez le même libellé pour chaque élément d'une version à l'autre ; un commentaire vient après un tiret cadratin, comme - [ ] Lancer les tests — pas la permission de les exécuter. Une demande d'une seule étape n'a pas besoin de checklist."#
+    };
+}
+pub const DEFAULT_FR: &str = concat!(base_fr!(), "\n\n", check_fr!(), "\n\n", r#"Quand la tâche est terminée (livrée et vérifiée, plus rien en attente de votre côté), écrivez le même commentaire invisible avec terminée à la place de tâche, en gardant la valeur, comme pilothouse: terminée="AB#48213 Corriger la connexion". Pilothouse s'en sert pour noter ce qui a été fait dans la journée. Si le travail revient à cette tâche plus tard, déclarez la tâche à nouveau."#);
 
 const PREV_1: [&str; 3] = [base_pt!(), base_en!(), base_fr!()];
+/// Antes do aviso de conclusão (só tarefa + checklist).
+const PREV_2: [&str; 3] = [concat!(base_pt!(), "\n\n", check_pt!()), concat!(base_en!(), "\n\n", check_en!()), concat!(base_fr!(), "\n\n", check_fr!())];
 
 /// Idioma efetivo: o escolhido nas configurações ou o do sistema.
 pub fn lang(s: &Settings) -> &'static str {
@@ -92,7 +109,7 @@ pub fn default_for(s: &Settings) -> &'static str {
 /// A regra guardada é uma das versões prontas (não foi personalizada)?
 pub fn is_stock(r: &str) -> bool {
     let r = r.trim();
-    r.is_empty() || is_old_rule(r) || [DEFAULT_PT, DEFAULT_EN, DEFAULT_FR, PREV_PT_1].iter().chain(PREV_1.iter()).any(|d| d.trim() == r)
+    r.is_empty() || is_old_rule(r) || [DEFAULT_PT, DEFAULT_EN, DEFAULT_FR, PREV_PT_1].iter().chain(PREV_1.iter()).chain(PREV_2.iter()).any(|d| d.trim() == r)
 }
 
 /// Versões antigas da regra (com o modelo em comentário, que o Claude Code apagava): trocadas pela atual.
@@ -110,19 +127,32 @@ const END: &str = "<!-- pilothouse:end -->";
 
 fn re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
-    R.get_or_init(|| Regex::new(r#"(?im)<!--\s*pilothouse\s*:?\s*(?:tarefa|task|t[âa]che)\s*[=:]\s*"([^"<>]{1,120})"\s*-->|^[ \t]*(?:pilothouse\s*:\s*)?(?:tarefa|task|t[âa]che)\s*=\s*"([^"<>]{1,120})"[ \t]*\r?$\n?"#).unwrap())
+    R.get_or_init(|| Regex::new(r#"(?im)<!--\s*pilothouse\s*:?\s*(tarefa|task|t[âa]che|conclu[íi]da|done|termin[ée]e)\s*[=:]\s*"([^"<>]{1,120})"\s*-->|^[ \t]*(?:pilothouse\s*:\s*)?(tarefa|task|t[âa]che|conclu[íi]da|done|termin[ée]e)\s*=\s*"([^"<>]{1,120})"[ \t]*\r?$\n?"#).unwrap())
 }
 
 fn has_kw(t: &str) -> bool {
-    t.contains("tarefa") || t.contains("task") || t.contains("tâche") || t.contains("tache")
+    ["tarefa", "task", "tâche", "tache", "conclu", "done", "termin"].iter().any(|k| t.contains(k))
+}
+
+/// Marcas do agente num texto, na ordem: (concluiu?, tarefa). `tarefa=` abre ou retoma, `concluida=` fecha.
+pub fn scan_marks(text: &str) -> Vec<(bool, String)> {
+    if !has_kw(text) {
+        return vec![];
+    }
+    re().captures_iter(text)
+        .filter_map(|c| {
+            let kw = c.get(1).or(c.get(3))?.as_str().to_lowercase();
+            let v = c.get(2).or(c.get(4))?.as_str().trim().to_string();
+            let done = !matches!(kw.as_str(), "tarefa" | "task" | "tâche" | "tache");
+            (!v.is_empty() && v != "ID e nome curto").then_some((done, v))
+        })
+        .collect()
 }
 
 /// Última tarefa declarada num texto do agente.
-pub fn scan_tag(text: &str) -> Option<String> {
-    if !has_kw(text) {
-        return None;
-    }
-    re().captures_iter(text).last().and_then(|c| c.get(1).or(c.get(2))).map(|m| m.as_str().trim().to_string()).filter(|t| !t.is_empty() && t != "ID e nome curto")
+#[cfg(test)]
+fn scan_tag(text: &str) -> Option<String> {
+    scan_marks(text).into_iter().filter(|m| !m.0).last().map(|m| m.1)
 }
 
 /// Tira a linha `<!-- pilothouse: tarefa="…" -->` do texto mostrado no chat.
@@ -220,6 +250,11 @@ mod tests {
         assert!(!DEFAULT.contains("<!--"));
         assert_eq!(scan_tag("ok\n<!-- pilothouse: task=\"PAG-7 Fix\" -->").as_deref(), Some("PAG-7 Fix"));
         assert_eq!(scan_tag("pilothouse: tâche=\"Refactoriser\"").as_deref(), Some("Refactoriser"));
+        let m = scan_marks("<!-- pilothouse: tarefa=\"A\" -->\nfeito\n<!-- pilothouse: concluida=\"A\" -->");
+        assert_eq!(m, vec![(false, "A".to_string()), (true, "A".to_string())]);
+        assert_eq!(scan_marks("<!-- pilothouse: terminée=\"B\" -->"), vec![(true, "B".to_string())]);
+        assert_eq!(strip_tag("x\n<!-- pilothouse: done=\"C\" -->").trim(), "x");
+        assert!(is_stock(PREV_2[0]) && DEFAULT_PT.contains("concluida="));
         assert_eq!(tag_to_task("General", &Settings::default()).id, "geral");
         assert!(is_stock(DEFAULT_EN) && !is_stock("minha regra"));
         assert!(is_stock(base_fr!()) && DEFAULT_PT.contains("- [x]") && !DEFAULT_FR.contains("<!--"));

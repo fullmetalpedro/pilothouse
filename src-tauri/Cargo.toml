@@ -1,6 +1,6 @@
 [package]
 name = "pilothouse"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2021"
 description = "Pilothouse — harness de observabilidade para agentes de IA"
 

@@ -63,6 +63,21 @@ export interface AgentSession {
   events: AgentEvent[]
   attention?: 'asking' | 'finished' | null
   profile?: string
+  /** trechos da sessão por tarefa, na ordem */
+  tasks: SessionTask[]
+}
+
+/** Trecho de uma sessão dedicado a uma tarefa (início, fim, tempo ativo, conclusão). */
+export interface SessionTask {
+  task: TaskRef | null
+  start: string
+  end: string
+  /** minutos com atividade; pausas de mais de 15 min não contam */
+  activeMin: number
+  /** quando foi concluída: marca do agente, checklist todo marcado ou o usuário */
+  done: string | null
+  manual: boolean
+  checks: [number, number] | null
 }
 
 export interface Repo {
