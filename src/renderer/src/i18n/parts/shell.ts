@@ -147,7 +147,18 @@ export const en: Record<string, string> = {
   'delegou a': 'delegated to',
   'ao vivo': 'live',
   'parada': 'idle',
-  'encerrada': 'done'
+  'encerrada': 'done',
+  // sessão nova pelo + do repo
+  'Nova sessão em {repo}': 'New session in {repo}',
+  'Nova sessão': 'New session',
+  'Conta do Claude': 'Claude account',
+  'Permissão': 'Permissions',
+  'só planeja': 'plan only',
+  'pede permissão': 'asks first',
+  'Onde o agente trabalha': 'Where the agent works',
+  'no repo ({branch})': 'in the repo ({branch})',
+  'numa worktree nova': 'in a new worktree',
+  'Não deu para criar a worktree: {erro}': "Couldn't create the worktree: {erro}"
 }
 
 export const fr: Record<string, string> = {
@@ -296,5 +307,15 @@ export const fr: Record<string, string> = {
   'delegou a': 'a délégué à',
   'ao vivo': 'en cours',
   'parada': 'inactive',
-  'encerrada': 'terminée'
+  'encerrada': 'terminée',
+  'Nova sessão em {repo}': 'Nouvelle session dans {repo}',
+  'Nova sessão': 'Nouvelle session',
+  'Conta do Claude': 'Compte Claude',
+  'Permissão': 'Autorisations',
+  'só planeja': 'planifie seulement',
+  'pede permissão': 'demande d’abord',
+  'Onde o agente trabalha': 'Où travaille l’agent',
+  'no repo ({branch})': 'dans le dépôt ({branch})',
+  'numa worktree nova': 'dans un nouveau worktree',
+  'Não deu para criar a worktree: {erro}': 'Impossible de créer le worktree : {erro}'
 }

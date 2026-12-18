@@ -205,6 +205,25 @@ pub fn stop(stream_id: &str) {
     }
 }
 
+/// Worktree nova ao lado do repo (`<repo>.worktrees/<nome>`, branch `ph/<nome>`); devolve a pasta.
+/// O nome sai das primeiras palavras do pedido, com um sufixo para não colidir.
+pub fn worktree(repo: &str, prompt: &str) -> Result<String, String> {
+    let words: Vec<String> = prompt
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .take(4)
+        .map(|w| w.to_ascii_lowercase())
+        .collect();
+    let name = format!("{}-{}", if words.is_empty() { "sessao".into() } else { words.join("-") }, random_hex(2));
+    let root = PathBuf::from(repo);
+    let dir = root.with_file_name(format!("{}.worktrees", file_name(repo))).join(&name);
+    let out = command("git").arg("-C").arg(&root).args(["worktree", "add", "-b", &format!("ph/{name}")]).arg(&dir).output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    Ok(path_str(&dir))
+}
+
 /// Abre um terminal no repo (Windows Terminal se houver), opcionalmente já com o Claude.
 #[cfg(windows)]
 pub fn open_terminal(cwd: &str, with_claude: bool, config_dir: Option<&std::path::Path>) -> Result<(), String> {
@@ -253,4 +272,28 @@ pub fn open_terminal(cwd: &str, with_claude: bool, config_dir: Option<&std::path
     }
     let script = format!("tell application \"Terminal\"\n activate\n do script \"{}\"\nend tell", line.replace('\\', "\\\\").replace('"', "\\\""));
     std::process::Command::new("osascript").arg("-e").arg(script).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::util::*;
+
+    /// worktree criada pelo + volta a ser agrupada no repo de origem
+    #[test]
+    fn worktree_maps_to_repo() {
+        let base = std::env::temp_dir().join(format!("ph-wt-{}", random_hex(4)));
+        let repo = base.join("meu-repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        let git = |args: &[&str]| assert!(command("git").arg("-C").arg(&repo).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).status().unwrap().success());
+        git(&["init", "-q"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "x"]);
+        let wt = super::worktree(&path_str(&repo), "Ajustar o login!").unwrap();
+        assert!(wt.contains("meu-repo.worktrees") && wt.contains("ajustar-o-login-"));
+        let root = find_git_root(&wt).unwrap();
+        assert_eq!(main_repo(&root).canonicalize().unwrap(), repo.canonicalize().unwrap());
+        #[cfg(windows)]
+        assert!(!path_str(&main_repo(&root)).contains('/'));
+        assert_eq!(main_repo(&repo), repo);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

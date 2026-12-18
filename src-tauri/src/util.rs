@@ -277,6 +277,18 @@ pub fn git_branch(root: &Path) -> Option<String> {
     })
 }
 
+/// Repo principal de uma worktree (.git é arquivo "gitdir: <repo>/.git/worktrees/<nome>"); senão o próprio.
+pub fn main_repo(root: &Path) -> PathBuf {
+    let s = fs::read_to_string(root.join(".git")).unwrap_or_default();
+    s.trim()
+        .strip_prefix("gitdir:")
+        .map(|p| PathBuf::from(p.trim()))
+        .filter(|p| p.parent().and_then(|w| w.file_name()).is_some_and(|n| n == "worktrees"))
+        // o git grava com "/"; refazer pelos componentes deixa no formato do sistema (mesma chave do repo)
+        .and_then(|p| p.ancestors().nth(3).map(|r| r.components().collect()))
+        .unwrap_or_else(|| root.to_path_buf())
+}
+
 pub fn git_remote(root: &Path) -> Option<String> {
     let cfg = fs::read_to_string(root.join(".git").join("config")).ok()?;
     let i = cfg.find("[remote \"origin\"]")?;

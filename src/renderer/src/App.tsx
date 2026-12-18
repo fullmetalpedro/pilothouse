@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bot, GitPullRequest, ListTodo, Brain, BookMarked, Repeat, AudioLines, PlugZap, Settings2, Pin, PinOff, Minus, Square, X, Copy, GitBranch, Search, ChevronRight } from 'lucide-react'
+import { Bot, GitPullRequest, ListTodo, Brain, BookMarked, Repeat, AudioLines, PlugZap, Settings2, Pin, PinOff, Minus, Square, X, Copy, GitBranch, Search, ChevronRight, Plus } from 'lucide-react'
 import { AppProvider, useApp, type Page } from './store'
 import { win, call, on } from './api'
 import { Composer } from './components/Composer'
@@ -15,6 +15,7 @@ import { ConnectionsPage } from './pages/Connections'
 import { TranscriptsPage } from './pages/Transcripts'
 import { SettingsPage } from './pages/Settings'
 import { ChatView } from './components/Chat'
+import { NewSession } from './components/NewSession'
 import { Notices } from './components/Hud'
 import { MOD, isMod } from './os'
 import { t, tn, locale } from './i18n'
@@ -53,7 +54,7 @@ function renderPage(p: Page) {
 }
 
 /** Nó recolhível da árvore (abre e fecha com animação). */
-function TreeNode(p: { id: string; open: boolean; onToggle: () => void; label: string; sub?: string; live?: boolean; count?: number; active?: boolean; onLabel?: () => void; children: ReactNode }) {
+function TreeNode(p: { id: string; open: boolean; onToggle: () => void; label: string; sub?: string; live?: boolean; count?: number; active?: boolean; onLabel?: () => void; onAdd?: () => void; children: ReactNode }) {
   return (
     <div className="tree-node">
       <div className={'repo-item' + (p.active ? ' active' : '')} title={p.id.startsWith('__') ? undefined : p.id}>
@@ -66,6 +67,11 @@ function TreeNode(p: { id: string; open: boolean; onToggle: () => void; label: s
           {p.sub && <div className="sub ellipsis">{p.sub}</div>}
         </div>
         {p.count ? <span className="sub">{p.count}</span> : null}
+        {p.onAdd && (
+          <button className="tree-add" onClick={p.onAdd} title={t('Nova sessão em {repo}', { repo: p.label })}>
+            <Plus size={12} />
+          </button>
+        )}
       </div>
       <div className={'collapse' + (p.open ? ' open' : '')}>
         <div className="tree-kids">{p.children}</div>
@@ -230,6 +236,7 @@ function Shell() {
           live={r.liveSessions > 0}
           count={ss.length || undefined}
           active={repoFilter === r.name}
+          onAdd={() => setOpenSession('new:' + r.path)}
           onLabel={() => {
             setRepoFilter(repoFilter === r.name ? null : r.name)
             go('agents')
@@ -365,7 +372,9 @@ function Shell() {
 
       <div className="frame">
         <main className="content">
-          {openSession ? (
+          {openSession?.startsWith('new:') ? (
+            <NewSession key={openSession} repo={openSession.slice(4)} />
+          ) : openSession ? (
             <ChatView id={openSession} />
           ) : (
             <>

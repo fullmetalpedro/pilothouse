@@ -14,7 +14,14 @@ import { launch } from '../fly'
 const NOTE =
   /^(#\s*|nota\s*:?\s+|anot[ae]\s*:?\s+|lembr[ae](?:r)?\s*:?\s+|memoriz[ae]\s*:?\s+|note\s*:\s*|remember\s*:?\s+|(?:retiens|retenez)\s*:?\s+|(?:rappelle[- ]toi|rappelez[- ]vous)\s*:?\s+)/i
 
-export function Composer({ session, base, top }: { session?: AgentSession; base?: number; top?: ReactNode }) {
+/** Escolhas de uma sessão nova (o + do repo); vazio = padrão das configurações. */
+export interface Env {
+  profile?: string
+  mode?: string
+  worktree?: boolean
+}
+
+export function Composer({ session, base, top, newIn, env }: { session?: AgentSession; base?: number; top?: ReactNode; newIn?: string; env?: Env }) {
   const { snap, repoFilter, composerFocusTick, composerPreset, toast, setOpenSession } = useApp()
   const runs = useRuns()
   const [text, setText] = useState('')
@@ -33,8 +40,8 @@ export function Composer({ session, base, top }: { session?: AgentSession; base?
   }, [repoFilter, snap.repos, repo])
 
   useEffect(() => {
-    if (composerFocusTick) ta.current?.focus()
-  }, [composerFocusTick])
+    if (composerFocusTick || newIn) ta.current?.focus()
+  }, [composerFocusTick, newIn])
 
   useEffect(() => {
     if (!composerPreset) return
@@ -50,7 +57,8 @@ export function Composer({ session, base, top }: { session?: AgentSession; base?
   }, [text])
 
   const live = session ? runs.find((r) => r.sessionId === session.id && !r.done) : undefined
-  const repoName = session?.repoName ?? snap.repos.find((r) => r.path === repo)?.name
+  const repoPath = newIn ?? repo
+  const repoName = session?.repoName ?? snap.repos.find((r) => r.path === repoPath)?.name
 
   async function send() {
     const msg = text.trim()
@@ -79,9 +87,17 @@ export function Composer({ session, base, top }: { session?: AgentSession; base?
       setText('')
       return
     }
-    if (!repo) return toast(t('Nenhum repositório encontrado — adicione uma pasta em Configurações'), true)
+    if (!repoPath) return toast(t('Nenhum repositório encontrado — adicione uma pasta em Configurações'), true)
+    let cwd = repoPath
+    if (env?.worktree) {
+      try {
+        cwd = await call<string>('git:worktree', { repo: repoPath, prompt: msg })
+      } catch (e) {
+        return toast(t('Não deu para criar a worktree: {erro}', { erro: String(e) }), true)
+      }
+    }
     launch(msg, ta.current)
-    const r = startRun({ prompt: msg, cwd: repo, mode })
+    const r = startRun({ prompt: msg, cwd, mode: mode ?? env?.mode, profile: env?.profile })
     setText('')
     setOpenSession('run:' + r.id)
   }
@@ -148,7 +164,7 @@ export function Composer({ session, base, top }: { session?: AgentSession; base?
           }}
         />
         <div className="composer-bar">
-          {!session && snap.repos.length > 0 && (
+          {!session && !newIn && snap.repos.length > 0 && (
             <select className="ctx-inline" value={repo} onChange={(e) => setRepo(e.target.value)} title={t('Repositório onde o agente vai trabalhar')}>
               {snap.repos.map((r) => (
                 <option key={r.path} value={r.path}>

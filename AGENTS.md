@@ -55,7 +55,7 @@ src/renderer/src/
   components/Chat.tsx FilePanel.tsx    chat view + side panel (files touched, diffs, previews)
   components/PrWatcher.tsx             the PR window (main.tsx picks it when window.__PH_VIEW__ === 'prs')
   components/Rich.tsx                  markdown, ```chart (SVG), ```html/```svg (sandboxed iframe)
-  components/Composer.tsx Hud.tsx Tour.tsx ui.tsx
+  components/Composer.tsx NewSession.tsx Hud.tsx Tour.tsx ui.tsx
   pages/*.tsx                          Agents, Tasks, Library (skills & rules), Memory, Routines, …
   i18n/                                t() and dictionaries (see docs/i18n.md)
 src/shared/types.ts                    types shared by UI and (by convention) the Rust serde structs

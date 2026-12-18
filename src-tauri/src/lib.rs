@@ -187,6 +187,7 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             agent::stop(&s(&a, "streamId"));
             ok(true)
         }
+        "git:worktree" => ok(agent::worktree(&s(&a, "repo"), &s(&a, "prompt"))?),
         "agent:terminal" => {
             let dir = a["profile"].as_str().and_then(|p| util::claude_profiles().into_iter().find(|(n, _)| n == p && n != "principal")).map(|(_, d)| d);
             ok(agent::open_terminal(&s(&a, "cwd"), a["withClaude"].as_bool().unwrap_or(false), dir.as_deref())?)

@@ -599,7 +599,8 @@ pub fn refresh() -> bool {
         let root = i.git_roots.entry(s.cwd.clone()).or_insert_with(|| find_git_root(&s.cwd)).clone();
         s.repo = root.as_ref().map(|r| path_str(r));
         s.repo_name = match &root {
-            Some(r) => r.file_name().map(|n| n.to_string_lossy().into_owned()),
+            // sessão numa worktree aparece no repo de onde ela saiu
+            Some(r) => main_repo(r).file_name().map(|n| n.to_string_lossy().into_owned()),
             None if is_scratch(&s.cwd) => Some("scratch".into()),
             None if !s.cwd.is_empty() => Some(file_name(&s.cwd)),
             None => None,
@@ -659,7 +660,7 @@ fn build_repos(sessions: &[AgentSession], settings: &Settings, extra: &[String])
     };
     for s in sessions {
         let Some(r) = &s.repo else { continue };
-        if let Some(k) = add(r, &mut map) {
+        if let Some(k) = add(&path_str(&main_repo(Path::new(r))), &mut map) {
             let repo = map.get_mut(&k).unwrap();
             repo.sessions += 1;
             if s.status == "live" {

@@ -24,7 +24,9 @@
 Running several agents at once turns into tab soup: which session is still working, which one is waiting
 for you, which repo was that, did it actually load the rule you wrote? Pilothouse reads the session files
 your agents already write and turns them into one live tree — **repository → task → session** — with a
-real chat for each session and a side panel showing every file the agent read or changed.
+real chat for each session and a side panel showing every file the agent read or changed. The **+** next to a
+repository starts a new session there; account, permissions and whether to run in a fresh git worktree are
+optional.
 
 Nothing to configure. It picks up the accounts already signed in on your machine.
 
@@ -76,8 +78,8 @@ version, checks its signature, installs it and restarts. You also get a notice w
 
 | | Installer | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.4_x64-setup.exe` | per-user, no admin, ~4 MB |
-| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.4_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.5_x64-setup.exe` | per-user, no admin, ~4 MB |
+| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.5_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
 
 Chatting with agents requires [Claude Code](https://docs.claude.com/en/docs/claude-code). Codex and Gemini CLI
 sessions are shown when present.

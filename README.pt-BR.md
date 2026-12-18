@@ -25,7 +25,8 @@ Com vários agentes rodando ao mesmo tempo, vira uma sopa de abas: qual sessão 
 está esperando você, que repositório era aquele, será que ele leu a regra que você escreveu? O Pilothouse
 lê os arquivos de sessão que os agentes já gravam e monta uma árvore ao vivo — **repositório → tarefa →
 sessão** —, com um chat de verdade para cada sessão e um painel lateral com cada arquivo que o agente leu
-ou alterou.
+ou alterou. O **+** ao lado de um repositório abre uma sessão nova nele; conta, permissão e se roda numa
+worktree nova são opcionais.
 
 Nada para configurar: ele usa as contas que já estão logadas na sua máquina.
 
@@ -77,8 +78,8 @@ versão nova, confere a assinatura, instala e reinicia. Quando sai versão nova,
 
 | | Instalador | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.4_x64-setup.exe` | por usuário, sem admin, ~4 MB |
-| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.4_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.5_x64-setup.exe` | por usuário, sem admin, ~4 MB |
+| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.5_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
 
 Para conversar com os agentes é preciso o [Claude Code](https://docs.claude.com/en/docs/claude-code). Sessões
 do Codex e do Gemini CLI aparecem quando existem.

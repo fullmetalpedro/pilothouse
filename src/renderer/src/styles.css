@@ -2787,3 +2787,30 @@ html.hud body {
   font: 11px var(--mono);
   color: var(--err);
 }
+
+/* + do repo: aparece no hover (e no repo selecionado) */
+.tree-add {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: var(--r2);
+  background: transparent;
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+.repo-item:hover .tree-add,
+.repo-item.active .tree-add {
+  opacity: 1;
+}
+.tree-add:hover {
+  background: var(--sel);
+  color: var(--ink);
+}
+.env-bar {
+  display: flex;
+  gap: 14px;
+  padding: 0 6px 6px;
+}
