@@ -29,7 +29,7 @@ export function top(map: Record<string, number>, n = 5): [string, number][] {
 }
 
 export function short(path: string) {
-  return path.replace(/^C:\Users\[^\]+/i, '~')
+  return path.replace(/^(?:[A-Z]:\\Users\\[^\\]+|\/Users\/[^/]+)/i, '~')
 }
 
 export const KIND_COLOR: Record<string, string> = {

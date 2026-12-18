@@ -374,19 +374,17 @@ button {
   padding: 0 6px;
   margin-bottom: 8px;
 }
+/* a mesma marca do ícone do app: </> em mono, tinta invertida */
 .brand-mark {
   width: 20px;
   height: 20px;
-  border-radius: 4px;
-  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  background: var(--inv-bg);
+  color: var(--inv-ink);
   display: grid;
   place-items: center;
-}
-.brand-mark i {
-  width: 6px;
-  height: 6px;
-  border-radius: 1px;
-  background: var(--ink);
+  font: 700 8.5px/1 var(--mono);
+  letter-spacing: -0.06em;
 }
 .brand b {
   font-weight: 600;
@@ -2631,4 +2629,161 @@ html.hud body {
 .cl-note {
   font-style: normal;
   color: var(--ink-3);
+}
+
+/* ---------- PR Watcher (janela própria) ---------- */
+.prw {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  animation: page-in 0.18s var(--ease);
+}
+.prw-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 0 0 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+[data-os='mac'] .prw-bar {
+  padding-left: 84px;
+}
+.prw-bar .mono {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.prw-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  color: var(--ink-3);
+}
+.prw-search input {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 12px var(--sans);
+  width: 200px;
+}
+.prw-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+.prw-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+}
+.prw-col-head {
+  padding: 12px 14px 8px;
+  font: 600 11px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.prw-col.mine .prw-col-head {
+  color: var(--ask);
+}
+.prw-col.conflicts .prw-col-head {
+  color: var(--err);
+}
+.prw-col.ready .prw-col-head {
+  color: var(--ok);
+}
+.prw-col-head .count {
+  margin-left: 6px;
+  color: var(--ink-4);
+}
+.prw-list {
+  flex: 1;
+  overflow: auto;
+  padding: 0 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prw-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--panel-2);
+  padding: 10px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: page-in 0.2s var(--ease);
+  transition: border-color 0.12s, background 0.12s;
+}
+.prw-card:hover {
+  border-color: var(--line-2);
+  background: var(--panel-3);
+}
+.prw-card.draft {
+  opacity: 0.65;
+}
+.prw-title {
+  font-size: 13px;
+  line-height: 1.35;
+}
+.prw-meta {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  font: 10.5px var(--mono);
+  color: var(--ink-3);
+}
+.prw-revs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font: 10.5px var(--mono);
+  color: var(--ink-4);
+}
+.prw-revs .v10,
+.prw-revs .v5 {
+  color: var(--ok);
+}
+.prw-revs .v-5 {
+  color: var(--ask);
+}
+.prw-revs .v-10 {
+  color: var(--err);
+}
+.prw-revs .me {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prw-none {
+  color: var(--ink-4);
+  padding: 4px 4px;
+}
+.prw-empty {
+  margin: auto;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  text-align: center;
+  font-size: 13px;
+}
+.prw-err {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  font: 11px var(--mono);
+  color: var(--err);
 }

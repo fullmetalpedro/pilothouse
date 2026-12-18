@@ -23,7 +23,6 @@ fn book() -> &'static HashMap<&'static str, (&'static str, &'static str)> {
         ("Configure a organização do Azure DevOps em Configurações.", "Set your Azure DevOps organization in Settings.", "Indiquez votre organisation Azure DevOps dans Réglages."),
         ("Adicione um PAT do Azure DevOps em Conexões → Chaves (ou faça `az login`).", "Add an Azure DevOps PAT in Connections → Keys (or run `az login`).", "Ajoutez un PAT Azure DevOps dans Connexions → Clés (ou lancez `az login`)."),
         ("PAT inválido ou expirado (HTTP {x}).", "Invalid or expired PAT (HTTP {x}).", "PAT invalide ou expiré (HTTP {x})."),
-        ("work item não encontrado", "work item not found", "work item introuvable"),
         ("Defina o projeto do Azure DevOps em Configurações.", "Set your Azure DevOps project in Settings.", "Indiquez votre projet Azure DevOps dans Réglages."),
         ("Claude Code CLI não encontrado (esperado em ~/.local/bin/claude.exe).", "Claude Code CLI not found (expected at ~/.local/bin/claude).", "CLI Claude Code introuvable (attendu dans ~/.local/bin/claude)."),
         ("Claude Code CLI não encontrado", "Claude Code CLI not found", "CLI Claude Code introuvable"),
@@ -42,7 +41,6 @@ fn book() -> &'static HashMap<&'static str, (&'static str, &'static str)> {
         ("caminho inválido", "invalid path", "chemin invalide"),
         ("url inválida", "invalid URL", "URL invalide"),
         ("app indisponível", "app unavailable", "app indisponible"),
-        ("Sem chave para {x}. Adicione em Conexões → Chaves de API.", "No key for {x}. Add one in Connections → API keys.", "Aucune clé pour {x}. Ajoutez-en une dans Connexions → Clés d’API."),
         ("Para ditar, adicione uma chave OpenAI ou Groq (ou use Win+H, o ditado do Windows).", "To dictate, add an OpenAI or Groq key (or use your system dictation).", "Pour dicter, ajoutez une clé OpenAI ou Groq (ou utilisez la dictée du système)."),
         ("Transcrição {x}: {y}", "Transcription {x}: {y}", "Transcription {x} : {y}"),
         ("Índice · {x}", "Index · {x}", "Index · {x}"),
@@ -57,7 +55,7 @@ fn book() -> &'static HashMap<&'static str, (&'static str, &'static str)> {
         ("settings.json inválido: {x}", "invalid settings.json: {x}", "settings.json invalide : {x}"),
         ("Rotina concluída: {x}", "Routine finished: {x}", "Routine terminée : {x}"),
         ("Rotina falhou: {x}", "Routine failed: {x}", "Échec de la routine : {x}"),
-        ("OpenAI (ChatGPT / transcrição)", "OpenAI (ChatGPT / transcription)", "OpenAI (ChatGPT / transcription)"),
+        ("OpenAI (transcrição)", "OpenAI (transcription)", "OpenAI (transcription)"),
         ("Groq (transcrição rápida)", "Groq (fast transcription)", "Groq (transcription rapide)"),
         ("Já existe uma skill \"{x}\" nesse escopo.", "A skill named \"{x}\" already exists here.", "Une skill « {x} » existe déjà ici."),
         ("caminho inválido para skill", "invalid skill path", "chemin de skill invalide"),
@@ -73,6 +71,7 @@ fn book() -> &'static HashMap<&'static str, (&'static str, &'static str)> {
         ("o agente precisa de login", "the agent needs to sign in", "l’agent doit se connecter"),
         ("Não consegui consultar as atualizações. Confira a conexão e tente de novo.", "Couldn’t check for updates. Check your connection and try again.", "Impossible de vérifier les mises à jour. Vérifiez la connexion et réessayez."),
         ("A assinatura da atualização não confere; ela não foi instalada.", "The update’s signature doesn’t match, so it wasn’t installed.", "La signature de la mise à jour ne correspond pas : elle n’a pas été installée."),
+        ("PR esperando você · {x}", "PR waiting on you · {x}", "PR en attente de vous · {x}"),
         ("Você já está na versão mais recente.", "You’re on the latest version.", "Vous avez déjà la dernière version."),
         ];
         rows.iter().map(|(pt, en, fr)| (*pt, (*en, *fr))).collect()

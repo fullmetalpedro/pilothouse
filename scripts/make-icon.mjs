@@ -1,4 +1,5 @@
-// Gera build/icon.png (1024x1024) sem dependências: SDF + zlib.
+// Gera build/icon.png (1024x1024) sem dependências: SDF + zlib. Depois: npx tauri icon build/icon.png
+// O ícone: </> em traço monoespaçado, tinta clara sobre um quadrado arredondado quase preto (como um terminal).
 import { deflateSync } from 'node:zlib'
 import { writeFileSync, mkdirSync } from 'node:fs'
 
@@ -9,40 +10,35 @@ const rrect = (x, y, cx, cy, hw, hh, r) => {
   const qx = Math.abs(x - cx) - hw + r, qy = Math.abs(y - cy) - hh + r
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r
 }
+// distância até um segmento (traço com ponta arredondada)
+const seg = (x, y, ax, ay, bx, by) => {
+  const dx = bx - ax, dy = by - ay
+  const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy)
+}
 const blend = (i, c, a) => {
   for (let k = 0; k < 3; k++) px[i + k] = Math.round(px[i + k] * (1 - a) + c[k] * a)
   px[i + 3] = Math.max(px[i + 3], Math.round(a * 255))
 }
+// grade de ícone do macOS: corpo de 824 px com raio ~185
+const HW = 412, R = 185, W = 31 // meia largura do traço
+const strokes = [
+  [392, 398, 278, 512], [278, 512, 392, 626], // <
+  [556, 372, 468, 652], // /
+  [632, 398, 746, 512], [746, 512, 632, 626], // >
+]
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
   const i = (y * N + x) * 4
   const X = x + 0.5, Y = y + 0.5
-  // corpo: quadrado arredondado branco-gelo com borda grafite
-  const body = rrect(X, Y, 512, 512, 440, 440, 200)
+  const body = rrect(X, Y, 512, 512, HW, HW, R)
   if (body < 1) {
-    const g = 0.94 + 0.06 * (1 - Y / N)
-    blend(i, [Math.round(250 * g), Math.round(250 * g), Math.round(247 * g)], clamp(0.5 - body))
+    const g = 1 - (Y - 100) / N // um pouco mais claro em cima
+    const v = Math.round(16 + 10 * g)
+    blend(i, [v, v, v], clamp(0.5 - body))
+    blend(i, [46, 46, 46], clamp(0.5 - (Math.abs(body + 3) - 1.5))) // fio da borda
+    const d = Math.min(...strokes.map((s) => seg(X, Y, ...s))) - W
+    blend(i, [232, 232, 230], clamp(0.5 - d))
   }
-  const border = Math.abs(body + 14) - 10
-  blend(i, [24, 24, 27], clamp(0.5 - border))
-  // anel (leme) + raios
-  const d = Math.hypot(X - 512, Y - 512)
-  blend(i, [24, 24, 27], clamp(0.5 - (Math.abs(d - 230) - 26)))
-  const ang = Math.atan2(Y - 512, X - 512)
-  for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4
-    const dx = Math.cos(a), dy = Math.sin(a)
-    const t = (X - 512) * dx + (Y - 512) * dy
-    const perp = Math.abs(-(X - 512) * dy + (Y - 512) * dx)
-    if (t > 0 && t < 330) blend(i, [24, 24, 27], clamp(0.5 - (perp - (t > 256 ? 22 : 12))))
-  }
-  // núcleo neon
-  const core = d - 92
-  if (core < 1) {
-    const mix = clamp((X - 420) / 184)
-    blend(i, [Math.round(40 + 60 * mix), Math.round(90 + 140 * (1 - mix)), 255], clamp(0.5 - core))
-  }
-  blend(i, [250, 250, 247], clamp(0.5 - (d - 34)))
-  void ang
 }
 const raw = Buffer.alloc((N * 4 + 1) * N)
 for (let y = 0; y < N; y++) { raw[y * (N * 4 + 1)] = 0; px.copy(raw, y * (N * 4 + 1) + 1, y * N * 4, (y + 1) * N * 4) }

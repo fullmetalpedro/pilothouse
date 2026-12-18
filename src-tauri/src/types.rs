@@ -129,8 +129,6 @@ pub struct Settings {
     pub wispr_min_words: u32,
     pub live_window_sec: u64,
     pub sidebar_pinned: bool,
-    pub composer_provider: String,
-    pub composer_model: BTreeMap<String, String>,
     pub agent_permission_mode: String,
     pub ado: AdoConfig,
     pub jira_base_url: String,
@@ -152,10 +150,6 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         let rule = |id: &str, name: &str, pattern: &str, source: &str| TaskRule { id: id.into(), name: name.into(), pattern: pattern.into(), source: source.into(), enabled: true };
-        let mut models = BTreeMap::new();
-        models.insert("anthropic".into(), "claude-sonnet-5-5".into());
-        models.insert("openai".into(), "gpt-5".into());
-        models.insert("google".into(), "gemini-2.5-pro".into());
         Settings {
             scan_roots: vec![],
             task_rules: vec![
@@ -169,8 +163,6 @@ impl Default for Settings {
             wispr_min_words: 12,
             live_window_sec: 120,
             sidebar_pinned: true,
-            composer_provider: "anthropic".into(),
-            composer_model: models,
             agent_permission_mode: "acceptEdits".into(),
             ado: AdoConfig::default(),
             jira_base_url: String::new(),
@@ -412,13 +404,6 @@ pub struct RemoteDevice {
     pub read_only: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub token_hash: String,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct ChatMessage {
-    pub role: String,
-    pub content: String,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]

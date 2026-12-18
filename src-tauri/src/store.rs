@@ -77,11 +77,8 @@ pub fn set_meta(key: &str, v: Value) {
 // ---------------- segredos ----------------
 
 pub const KEY_DEFS: &[(&str, &str, &str)] = &[
-    ("anthropic", "Anthropic (Claude)", "ANTHROPIC_API_KEY"),
-    ("openai", "OpenAI (ChatGPT / transcrição)", "OPENAI_API_KEY"),
-    ("google", "Google (Gemini)", "GEMINI_API_KEY"),
+    ("openai", "OpenAI (transcrição)", "OPENAI_API_KEY"),
     ("ado", "Azure DevOps PAT", "AZURE_DEVOPS_EXT_PAT"),
-    ("jira", "Jira API token", "JIRA_API_TOKEN"),
     ("groq", "Groq (transcrição rápida)", "GROQ_API_KEY"),
 ];
 

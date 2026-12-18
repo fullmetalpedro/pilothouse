@@ -4,7 +4,7 @@ use crate::types::AdoWorkItem;
 use base64::Engine;
 use serde_json::{json, Value};
 
-fn base() -> Result<String, String> {
+pub(crate) fn base() -> Result<String, String> {
     let org = store::settings().ado.org;
     if org.is_empty() {
         return Err(crate::i18n::tr("Configure a organização do Azure DevOps em Configurações."));
@@ -66,6 +66,10 @@ fn req(method: &str, path: &str, body: Option<Value>, ctype: &str) -> Result<Val
         return Err(format!("Azure DevOps HTTP {status}: {}", text.chars().take(300).collect::<String>()));
     }
     serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+pub(crate) fn get(path: &str) -> Result<Value, String> {
+    req("GET", path, None, "application/json")
 }
 
 pub fn profile() -> Result<Value, String> {
@@ -147,12 +151,6 @@ pub fn update(id: u64, patch: Value) -> Result<AdoWorkItem, String> {
     field("completed", "Microsoft.VSTS.Scheduling.CompletedWork", &mut ops);
     let r = req("PATCH", &format!("/_apis/wit/workitems/{id}?api-version=7.1"), Some(Value::Array(ops)), "application/json-patch+json")?;
     Ok(map(&r))
-}
-
-pub fn comment(id: u64, text: &str) -> Result<Value, String> {
-    let item = get_items(&[id])?.into_iter().next().ok_or_else(|| crate::i18n::tr("work item não encontrado"))?;
-    let proj = item.url.split('/').nth(4).unwrap_or("").to_string();
-    req("POST", &format!("/{proj}/_apis/wit/workItems/{id}/comments?api-version=7.1-preview.4"), Some(json!({ "text": text })), "application/json")
 }
 
 pub fn create(input: Value) -> Result<AdoWorkItem, String> {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { on } from '../api'
 import { useApp } from '../store'
-import { applyTheme, KIND_GLYPH } from '../theme'
+import { KIND_GLYPH } from '../theme'
 import type { Activation } from '@shared/types'
 import { t } from '../i18n'
 
@@ -82,8 +82,7 @@ export function Hud({ corner }: { corner: string }) {
   const [c, setC] = useState(corner)
   const items = useActivations()
   useEffect(() => {
-    const offs = [on<string>('theme', (t) => applyTheme(t)), on<string>('hud:corner', setC)]
-    return () => offs.forEach((f) => f())
+    return on<string>('hud:corner', setC)
   }, [])
   const cls = ['hud-wrap', c.startsWith('bottom') ? 'bottom' : 'top', c.endsWith('left') ? 'left' : 'right'].join(' ')
   const list = c.startsWith('bottom') ? items : [...items].reverse()

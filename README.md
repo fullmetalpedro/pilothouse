@@ -43,6 +43,10 @@ and the agent only reads; start with `note:` and it goes to memory. Everything e
 run the tests, file the bug, update the ticket — the agent opens a checklist and re-ticks it as it goes.
 Pilothouse pins it above the message box, with progress, and you can tick items yourself.
 
+**Pull requests in their own window.** Pull requests opens a larger window with the organization's open
+Azure DevOps PRs in four columns: waiting on you, in review, conflicts, ready to merge. It uses the same PAT
+as Tasks, and you get a notification when a new PR starts waiting on you.
+
 **See what the agent touches.** The file panel lists what was read, edited and created, with a line diff
 for each edit and a live preview of the file — Markdown, code, images, video, audio, PDF, HTML and CSV.
 While the agent works, the panel follows the latest change.
@@ -72,8 +76,8 @@ version, checks its signature, installs it and restarts. You also get a notice w
 
 | | Installer | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.3_x64-setup.exe` | per-user, no admin, ~4 MB |
-| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.3_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.4_x64-setup.exe` | per-user, no admin, ~4 MB |
+| macOS 11+ (Apple Silicon & Intel) | `Pilothouse_0.1.4_universal.dmg` | built by CI (`.github/workflows/build.yml`) |
 
 Chatting with agents requires [Claude Code](https://docs.claude.com/en/docs/claude-code). Codex and Gemini CLI
 sessions are shown when present.

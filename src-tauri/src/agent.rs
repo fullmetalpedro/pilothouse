@@ -4,7 +4,7 @@ use crate::types::*;
 use crate::util::*;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
@@ -36,6 +36,17 @@ pub fn find_claude() -> Option<PathBuf> {
     std::env::split_paths(&path).flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| p.exists())
 }
 
+/// `claude` pronto para receber argumentos; o .cmd do npm passa pelo cmd.exe.
+fn claude_cmd(exe: &PathBuf) -> std::process::Command {
+    if exe.extension().map(|e| e == "cmd").unwrap_or(false) {
+        let mut c = command("cmd.exe");
+        c.arg("/d").arg("/s").arg("/c").arg(exe);
+        c
+    } else {
+        command(exe)
+    }
+}
+
 fn ev(kind: &str, name: impl Into<String>, detail: impl Into<String>) -> AgentEvent {
     AgentEvent { ts: now_iso(), kind: kind.into(), name: name.into(), detail: Some(detail.into()) }
 }
@@ -64,24 +75,17 @@ pub fn run(stream_id: String, prompt: String, cwd: String, opts: RunOpts, emit: 
             return;
         }
         let mode = opts.mode.unwrap_or_else(|| store::settings().agent_permission_mode);
-        let mut args: Vec<&str> = vec!["-p", &prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", &mode];
+        // o prompt vai pela entrada padrão: na linha de comando o cmd.exe reinterpretaria aspas e &,
+        // e o Windows corta em 32 mil caracteres
+        let mut cmd = claude_cmd(&exe);
+        cmd.args(["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", &mode]);
         if let Some(r) = opts.resume.as_deref() {
-            args.extend(["--resume", r]);
+            cmd.args(["--resume", r]);
         }
-        let is_cmd = exe.extension().map(|e| e == "cmd").unwrap_or(false);
-        let mut cmd = if is_cmd {
-            let mut c = command("cmd.exe");
-            c.arg("/d").arg("/s").arg("/c").arg(&exe).args(args);
-            c
-        } else {
-            let mut c = command(&exe);
-            c.args(args);
-            c
-        };
         if profile != "principal" {
             cmd.env("CLAUDE_CONFIG_DIR", &dir);
         }
-        let child = cmd.current_dir(&cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+        let child = cmd.current_dir(&cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
         let mut child = match child {
             Ok(c) => c,
             Err(e) => {
@@ -90,6 +94,11 @@ pub fn run(stream_id: String, prompt: String, cwd: String, opts: RunOpts, emit: 
             }
         };
         procs().insert(stream_id.clone(), child.id());
+        if let Some(mut si) = child.stdin.take() {
+            std::thread::spawn(move || {
+                let _ = si.write_all(prompt.as_bytes());
+            });
+        }
         let mut stderr = child.stderr.take();
         let err_handle = std::thread::spawn(move || {
             let mut s = String::new();
@@ -171,13 +180,7 @@ pub fn login(profile: Option<String>, done: impl Fn(bool, String) + Send + 'stat
             return;
         };
         let (name, dir) = profile_dir(profile.as_deref());
-        let mut c = if exe.extension().map(|e| e == "cmd").unwrap_or(false) {
-            let mut c = command("cmd.exe");
-            c.arg("/d").arg("/s").arg("/c").arg(&exe);
-            c
-        } else {
-            command(&exe)
-        };
+        let mut c = claude_cmd(&exe);
         c.args(["auth", "login", "--claudeai"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
         if name != "principal" {
             c.env("CLAUDE_CONFIG_DIR", &dir);
@@ -195,7 +198,10 @@ pub fn login(profile: Option<String>, done: impl Fn(bool, String) + Send + 'stat
 
 pub fn stop(stream_id: &str) {
     if let Some(pid) = procs().remove(stream_id) {
+        #[cfg(windows)]
         let _ = command("taskkill").args(["/pid", &pid.to_string(), "/T", "/F"]).status();
+        #[cfg(not(windows))]
+        let _ = command("kill").args(["-TERM", &pid.to_string()]).status();
     }
 }
 

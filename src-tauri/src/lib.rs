@@ -10,6 +10,7 @@ mod hud;
 mod i18n;
 mod llm;
 mod memory;
+mod prs;
 mod remote;
 mod routines;
 mod sessions;
@@ -156,28 +157,12 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
         "ado:items" => ok(ado::my_items(a["scope"].as_str().unwrap_or("mine"))?),
         "ado:update" => ok(ado::update(a["id"].as_u64().unwrap_or(0), a["patch"].clone())?),
         "ado:create" => ok(ado::create(a["input"].clone())?),
-        "ado:comment" => ado::comment(a["id"].as_u64().unwrap_or(0), &s(&a, "text")),
 
         "transcripts:list" => ok(store::transcripts().into_iter().take(1500).collect::<Vec<_>>()),
         "transcripts:importWispr" => ok(json!({ "imported": transcripts::import_wispr()? })),
         "transcripts:importFolder" => ok(json!({ "imported": transcripts::import_folder()? })),
         "transcripts:toMemory" => ok(transcripts::to_memory(&s(&a, "id"))?),
 
-        "llm:chat" => {
-            let id = s(&a, "streamId");
-            let provider = s(&a, "provider");
-            let messages: Vec<ChatMessage> = arg(&a, "messages")?;
-            let system = s(&a, "system");
-            std::thread::spawn(move || {
-                let r = llm::chat(&id, &provider, &messages, &system, &|d| emit("stream", StreamChunk { stream_id: id.clone(), delta: Some(d.to_string()), ..Default::default() }));
-                emit("stream", StreamChunk { stream_id: id.clone(), done: Some(true), error: r.err(), ..Default::default() });
-            });
-            ok(true)
-        }
-        "llm:abort" => {
-            llm::abort(&s(&a, "streamId"));
-            ok(true)
-        }
         "voice:transcribe" => {
             use base64::Engine;
             let audio = base64::engine::general_purpose::STANDARD.decode(s(&a, "audio")).map_err(|e| e.to_string())?;
@@ -187,7 +172,6 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             }
             ok(text)
         }
-        "agent:available" => ok(agent::find_claude().is_some()),
         "agent:run" => {
             let opt = |k: &str| a[k].as_str().filter(|v| !v.is_empty()).map(String::from);
             let opts = agent::RunOpts { resume: opt("resume"), mode: opt("mode"), profile: opt("profile") };
@@ -321,6 +305,8 @@ fn dispatch(cmd: &str, a: Value) -> Result<Value, String> {
             let r = app.dialog().file().blocking_pick_folder();
             ok(r.map(|p| p.to_string()))
         }
+        "prs:board" => prs::board(),
+        "prs:open" => prs::open(APP.get().ok_or("app")?),
         "update:check" => update::check(),
         "update:install" => {
             // um aviso por ponto percentual, não um por pedaço baixado
@@ -426,6 +412,7 @@ pub fn run() {
                 move |acts| hud::activation(&h3, acts),
             );
             hud::sync(&handle);
+            prs::watch(handle.clone());
             transcripts::start(|| emit("transcripts:changed", ()));
             let h2 = handle.clone();
             routines::start(

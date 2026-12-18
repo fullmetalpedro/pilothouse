@@ -234,8 +234,6 @@ export interface Settings {
   wisprMinWords: number
   liveWindowSec: number
   sidebarPinned: boolean
-  composerProvider: 'anthropic' | 'openai' | 'google'
-  composerModel: Record<string, string>
   agentPermissionMode: 'default' | 'acceptEdits' | 'plan'
   ado: AdoConfig
   jiraBaseUrl: string
@@ -256,11 +254,6 @@ export interface Snapshot {
   sessions: AgentSession[]
   repos: Repo[]
   generatedAt: string
-}
-
-export interface ChatMessage {
-  role: 'user' | 'assistant'
-  content: string
 }
 
 export interface StreamChunk {

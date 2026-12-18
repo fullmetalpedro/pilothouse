@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bot, ListTodo, Brain, BookMarked, Repeat, AudioLines, PlugZap, Settings2, Pin, PinOff, Minus, Square, X, Copy, GitBranch, Search, ChevronRight } from 'lucide-react'
+import { Bot, GitPullRequest, ListTodo, Brain, BookMarked, Repeat, AudioLines, PlugZap, Settings2, Pin, PinOff, Minus, Square, X, Copy, GitBranch, Search, ChevronRight } from 'lucide-react'
 import { AppProvider, useApp, type Page } from './store'
-import { win, call } from './api'
+import { win, call, on } from './api'
 import { Composer } from './components/Composer'
 import { isGeneral, byTask } from './util'
 import type { AgentSession } from '@shared/types'
@@ -120,6 +120,8 @@ function Shell() {
   const [allRepos, setAllRepos] = useState(false)
   const hideT = useRef(0)
   const { toast } = useApp()
+  const [prsMine, setPrsMine] = useState(0)
+  useEffect(() => on<number>('prs:mine', setPrsMine), [])
 
   // versão nova: avisa uma vez ao abrir (e a cada 6 h); instalar fica em Configurações → Sobre
   useEffect(() => {
@@ -264,6 +266,15 @@ function Shell() {
         {n.id === 'agents' && (asking ? <span className="count hot">{asking} ●</span> : live ? <span className="count">{live}</span> : null)}
       </div>
     )
+    // PRs abre a janela própria do PR Watcher (não é uma página)
+    if (n.id === 'tasks')
+      nav.push(
+        <div key="prs" className="nav-item" onClick={() => void call('prs:open').catch((e) => toast(String(e), true))}>
+          <GitPullRequest size={15} strokeWidth={1.7} />
+          {t('Pull requests')}
+          {prsMine > 0 && <span className="count hot">{prsMine} ●</span>}
+        </div>
+      )
   }
 
   return (
@@ -307,7 +318,7 @@ function Shell() {
       <aside className={'sidebar' + (peek || (tour && !pinned) ? ' peek' : '')} onMouseLeave={() => !pinned && setPeek(false)}>
         <div className="brand" data-tauri-drag-region onDoubleClick={() => void win.toggleMaximize()}>
           <span className="brand-mark" data-tauri-drag-region>
-            <i />
+            {'</>'}
           </span>
           <b data-tauri-drag-region>pilothouse</b>
           <span className="grow" data-tauri-drag-region />

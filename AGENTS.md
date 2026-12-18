@@ -47,10 +47,13 @@ src-tauri/src/
   sysrule.rs      the "system rule" block written to each agent's global instructions (pt/en/fr)
   i18n.rs         backend phrasebook (pt key → en/fr)
   taskdetect.rs   regex → task (Azure DevOps / Jira)
+  prs.rs          PR Watcher: ADO pull requests → columns, its own window ("prs"), 3-min notifier
+  update.rs       in-app update (tauri-plugin-updater, signed latest.json on GitHub Releases)
   catalog.rs studio.rs memory.rs routines.rs remote.rs ado.rs llm.rs transcripts.rs accounts.rs store.rs util.rs
 src/renderer/src/
   App.tsx store.tsx runs.ts os.ts      shell, global state, live agent runs, OS differences
   components/Chat.tsx FilePanel.tsx    chat view + side panel (files touched, diffs, previews)
+  components/PrWatcher.tsx             the PR window (main.tsx picks it when window.__PH_VIEW__ === 'prs')
   components/Rich.tsx                  markdown, ```chart (SVG), ```html/```svg (sandboxed iframe)
   components/Composer.tsx Hud.tsx Tour.tsx ui.tsx
   pages/*.tsx                          Agents, Tasks, Library (skills & rules), Memory, Routines, …

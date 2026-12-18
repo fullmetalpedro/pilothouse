@@ -348,20 +348,8 @@ export function SettingsPage() {
         </Field>
       </Section>
 
-      <Section title={t('Barra de digitação e agentes')}>
+      <Section title={t('Agentes')}>
         <div className="grid3">
-          <Field label={t('Provedor padrão (perguntar)')}>
-            <select className="select" value={s.composerProvider} onChange={(e) => patch({ composerProvider: e.target.value as Settings['composerProvider'] })}>
-              <option value="anthropic">Claude</option>
-              <option value="openai">ChatGPT</option>
-              <option value="google">Gemini</option>
-            </select>
-          </Field>
-          {(['anthropic', 'openai', 'google'] as const).map((p) => (
-            <Field key={p} label={t('Modelo {nome}', { nome: p === 'anthropic' ? 'Claude' : p === 'openai' ? 'OpenAI' : 'Gemini' })}>
-              <input className="input code" value={s.composerModel[p] ?? ''} onChange={(e) => patch({ composerModel: { ...s.composerModel, [p]: e.target.value.trim() } })} />
-            </Field>
-          ))}
           <Field label={t('Permissão das tarefas')} hint={t('Perguntas (texto que termina com ?) sempre rodam só lendo.')}>
             <select className="select" value={s.agentPermissionMode} onChange={(e) => patch({ agentPermissionMode: e.target.value as Settings['agentPermissionMode'] })}>
               <option value="plan">plan — {t('só planeja, não altera')}</option>

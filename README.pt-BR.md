@@ -44,6 +44,10 @@ Terminou com `?`, o agente só lê; começou com `nota:`, vai para a memória. O
 outro dev: rodar os testes, abrir o bug, atualizar o card —, o agente abre um checklist e vai riscando
 conforme avança. O Pilothouse prende a lista acima do campo de mensagem, com o progresso, e você também marca.
 
+**Pull requests numa janela própria.** Pull requests abre uma janela maior com os PRs abertos da organização
+no Azure DevOps, em quatro colunas: esperando você, em revisão, conflitos e prontos para merge. Usa o mesmo
+PAT das Tarefas e avisa quando um PR novo passa a esperar por você.
+
 **Veja o que o agente mexe.** O painel de arquivos lista o que foi lido, editado e criado, com o diff de
 cada edição e a prévia do arquivo — Markdown, código, imagem, vídeo, áudio, PDF, HTML e CSV. Enquanto o
 agente trabalha, o painel acompanha a última alteração.
@@ -73,8 +77,8 @@ versão nova, confere a assinatura, instala e reinicia. Quando sai versão nova,
 
 | | Instalador | |
 |---|---|---|
-| Windows 10/11 (x64) | `Pilothouse_0.1.3_x64-setup.exe` | por usuário, sem admin, ~4 MB |
-| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.3_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
+| Windows 10/11 (x64) | `Pilothouse_0.1.4_x64-setup.exe` | por usuário, sem admin, ~4 MB |
+| macOS 11+ (Apple Silicon e Intel) | `Pilothouse_0.1.4_universal.dmg` | gerado pelo CI (`.github/workflows/build.yml`) |
 
 Para conversar com os agentes é preciso o [Claude Code](https://docs.claude.com/en/docs/claude-code). Sessões
 do Codex e do Gemini CLI aparecem quando existem.

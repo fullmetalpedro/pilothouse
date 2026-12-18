@@ -75,46 +75,36 @@ pub struct FileInfo {
     pub size: u64,
 }
 
+/// Transcript .jsonl mexido nos últimos MAX_AGE_DAYS.
+fn recent(path: PathBuf) -> Option<FileInfo> {
+    let mtime = mtime_ms(&path)?;
+    let size = fs::metadata(&path).ok()?.len();
+    (mtime >= now_ms().saturating_sub(MAX_AGE_DAYS * 86_400_000)).then_some(FileInfo { path, mtime, size })
+}
+
 fn list_claude() -> Vec<FileInfo> {
-    let cutoff = now_ms().saturating_sub(MAX_AGE_DAYS * 86_400_000);
-    let mut out = vec![];
-    for proj in claude_profiles().into_iter().flat_map(|(_, d)| ls(&d.join("projects"))) {
-        if !proj.is_dir {
-            continue;
-        }
-        for f in ls(&proj.path) {
-            if f.is_dir || !f.name.ends_with(".jsonl") {
-                continue;
-            }
-            if let Ok(m) = fs::metadata(&f.path) {
-                let mt = mtime_ms(&f.path).unwrap_or(0);
-                if mt >= cutoff {
-                    out.push(FileInfo { path: f.path, mtime: mt, size: m.len() });
-                }
-            }
-        }
-    }
-    out
+    claude_profiles()
+        .into_iter()
+        .flat_map(|(_, d)| ls(&d.join("projects")))
+        .filter(|p| p.is_dir)
+        .flat_map(|p| ls(&p.path))
+        .filter(|f| !f.is_dir && f.name.ends_with(".jsonl"))
+        .filter_map(|f| recent(f.path))
+        .collect()
 }
 
 fn list_codex() -> Vec<FileInfo> {
-    let cutoff = now_ms().saturating_sub(MAX_AGE_DAYS * 86_400_000);
-    let mut out = vec![];
-    fn walk(d: &Path, depth: u32, cutoff: u64, out: &mut Vec<FileInfo>) {
+    fn walk(d: &Path, depth: u32, out: &mut Vec<FileInfo>) {
         for e in ls(d) {
             if e.is_dir && depth < 4 {
-                walk(&e.path, depth + 1, cutoff, out);
+                walk(&e.path, depth + 1, out);
             } else if e.name.ends_with(".jsonl") {
-                if let Ok(m) = fs::metadata(&e.path) {
-                    let mt = mtime_ms(&e.path).unwrap_or(0);
-                    if mt >= cutoff {
-                        out.push(FileInfo { path: e.path, mtime: mt, size: m.len() });
-                    }
-                }
+                out.extend(recent(e.path));
             }
         }
     }
-    walk(&codex_dir().join("sessions"), 0, cutoff, &mut out);
+    let mut out = vec![];
+    walk(&codex_dir().join("sessions"), 0, &mut out);
     out
 }
 
@@ -399,10 +389,7 @@ fn parse_claude(states: &mut HashMap<String, ParseState>, f: &FileInfo) -> Optio
     let mut rules: Vec<RuleHit> = st.rule_order.iter().filter_map(|p| st.rule_map.get(p).cloned()).collect();
     rules.sort_by(|a, b| b.count.cmp(&a.count));
     s.rules = rules;
-    let n = s.events.len();
-    if n > 120 {
-        s.events.drain(0..n - 120);
-    }
+    s.events.drain(..s.events.len().saturating_sub(120));
     Some(s)
 }
 
@@ -506,10 +493,7 @@ fn parse_codex(f: &FileInfo) -> Option<AgentSession> {
     if s.title.is_empty() {
         s.title = format!("Codex · {}", s.id.chars().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect::<String>());
     }
-    let n = s.events.len();
-    if n > 120 {
-        s.events.drain(0..n - 120);
-    }
+    s.events.drain(..s.events.len().saturating_sub(120));
     Some(s)
 }
 
